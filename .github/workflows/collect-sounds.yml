@@ -12,8 +12,6 @@ on:
       - "backend/app/db/**"
       - "backend/app/ingest/**"
       - "backend/uv.lock"
-  # Called by release.yml.
-  workflow_call:
 
 permissions:
   contents: read
