@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Klank is a free, open-source sample library for Windows. It tags the sounds in your folders by kind, tempo and key, so you can search them, preview them and drag them into your DAW (e.g. Ableton Live, Logic Pro, Pro Tools, FL Studio).
+  Klank is a free, open-source sample library for Windows. It has an online library of more than 15,000 free, tagged sounds, so you don't need any sounds of your own. You can also add your own folders, and search, preview and drag everything into your DAW (e.g. Ableton Live, Reaper, Pro Tools, FL Studio).
 </p>
 
 <p align="center">
@@ -22,12 +22,14 @@
 
 ## What it does
 
-- **Tags:** gives each sound a kind, such as kick, 808, pad or riser, and a tempo and key where it can find them.
-- **Search:** by name, kind, key or BPM. You can also describe a sound, such as "dusty vinyl snare", and press Enter.
-- **Find similar:** lists the sounds in your library that are closest to the one you selected.
+- **Free library:** more than 15,000 sounds, already tagged. About 50,000 more are being added right now. You hear a small preview right away, and Klank only downloads the original when you drag the sound into your project.
+- **Licenses:** every sound in the free library is CC0, public domain or CC BY. CC BY sounds need a credit, and the settings show who made each one.
+- **Your own sounds:** add your folders, and Klank gives each sound a kind, such as kick, 808, pad or riser, and a tempo and key where it can find them.
+- **Search:** by name, kind, key or BPM. You can also describe a sound, such as "dusty vinyl snare", and press Enter. Common words work right away, and the optional AI understands any description.
+- **Find similar:** lists the sounds that are closest to the one you selected.
 - **Project tempo and key:** enter or tap your BPM and pick your key, and loops play and land in your project that way. **Fits my project** hides loops that are too far from your tempo, and sounds in a key that doesn't fit.
 - **Drag and drop:** drag one or several sounds from Klank into your project. Loops land as a copy that fits its tempo and key, and **Original** gives you the untouched file.
-- **Kit maker:** picks a kick, snare, hi-hat and bass that go together, which you can play as a beat and drag out.
+- **Kit maker:** picks a kick, snare, hi-hat and bass that go together from the sounds on your PC, which you can play as a beat and drag out.
 - **Favorites and collections:** a collection can be copied to a normal folder, which you can add to your DAW's browser.
 - **Credits:** saves a list for a collection, with the author and license of each sound where they are known.
 - **New sounds:** files you add to your folders appear in Klank after a few seconds.
@@ -48,9 +50,9 @@ You can change the keys in the settings. They also work after you close the main
 
 1. Download `Klank-Setup` from the [releases page](https://github.com/Duxlol/Klank-sample-library/releases/latest) and open it. You need Windows 10 or 11, but no administrator.
 2. Windows may say that it doesn't know the publisher, because Klank isn't signed with a paid certificate. Click **More info**, then **Run anyway**.
-3. Choose a folder with sounds, or turn on **Klank's free library**, or use both. WAV, AIFF, FLAC, MP3 and OGG all work.
+3. Click **Use Klank's free library**, choose a folder with your own sounds, or do both. Your own sounds can be WAV, AIFF, FLAC, MP3 or OGG.
 
-The sounds of the free library are online and already tagged. You hear a small preview right away, and Klank only downloads the original when you drag it into your project.
+The free library needs an internet connection.
 
 Your own sounds are first sorted by their names. To also listen to them, Klank asks before it downloads an AI (740 MB, once). After that, it tags them in the background and works without the internet.
 
