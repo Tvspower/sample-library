@@ -51,7 +51,7 @@ export function PickedTags({ sampleIds, tags: suggestions, onSaved, onClose }: P
   return (
     <section
       aria-label="Edit tags"
-      className="motion-safe:animate-unfold flex flex-col gap-3 border-b border-line bg-bar px-5 py-4 text-sm"
+      className="flex flex-col gap-3 border-b border-line bg-bar px-5 py-4 text-sm"
     >
       {error && (
         <p role="alert" className="text-red-400">

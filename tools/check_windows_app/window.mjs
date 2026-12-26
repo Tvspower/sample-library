@@ -41,9 +41,12 @@ export async function connect({ small = false } = {}) {
     evaluate,
     shows: (text) => evaluate(`document.body?.innerText.includes(${JSON.stringify(text)}) ?? false`),
     /** Presses the button with this text, or with this name if it only has an icon. */
-    click: (text) =>
-      evaluate(`[...document.querySelectorAll("button")]
-        .find((button) => [button.innerText, button.ariaLabel].includes(${JSON.stringify(text)})).click()`),
+    click: async (text) => {
+      await evaluate(`[...document.querySelectorAll("button")]
+        .find((button) => [button.innerText, button.ariaLabel].includes(${JSON.stringify(text)})).click()`);
+      // Pages and panels glide in and out, and the old one is still there until then.
+      await sleep(500);
+    },
     press: async (key, { ctrlAlt = false } = {}) => {
       const modifiers = ctrlAlt ? CTRL_AND_ALT : 0;
       const event = { key, code: key, windowsVirtualKeyCode: KEY_CODES[key], modifiers };

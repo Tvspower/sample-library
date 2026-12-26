@@ -11,4 +11,10 @@ export function stubLayout() {
     },
   );
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  Element.prototype.getAnimations = () => [];
+  document.startViewTransition = (change) => {
+    if (typeof change === "function") void change();
+    const done = Promise.resolve(undefined);
+    return { ready: done, finished: done, updateCallbackDone: done } as unknown as ViewTransition;
+  };
 }

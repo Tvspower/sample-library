@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import { Glide } from "./Glide";
 import { useFolderDrop } from "./imports/useFolderDrop";
 import { ProjectSentence } from "./project/ProjectSentence";
 import { focusProjectBpm, projectBpm } from "./project/useProject";
@@ -14,6 +15,7 @@ import { SearchBox } from "./samples/SearchBox";
 import { SimilarTo } from "./samples/SimilarTo";
 import { SmallFilters } from "./samples/SmallFilters";
 import { useFilters } from "./samples/useFilters";
+import { useNextList } from "./samples/useNextList";
 
 /** Stays on top of FL Studio, for finding, playing and dragging a sound. */
 export function SmallWindow() {
@@ -21,12 +23,13 @@ export function SmallWindow() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const timesShown = useTimesShown();
   const query = toQuery(settled);
+  const { list, isLoading } = useNextList(query, settled, timesShown, true);
   useFolderDrop(() => {
     // Folders are added in the full window. This only notices sounds that are dropped back here.
   });
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-screen flex-col overflow-clip">
       <header className="flex flex-col gap-2.5 bg-sidebar p-3.5">
         {/* A new key puts the cursor in the search box each time the window is shown. */}
         <div className="flex gap-2">
@@ -63,36 +66,43 @@ export function SmallWindow() {
             }}
           />
         </div>
-        {!filtersOpen && (
-          <FilterLabels filters={filters} onChange={change} onProject={changeProject} />
-        )}
-        {filters.similar && (
-          <SimilarTo
-            filename={filters.similar.filename}
-            onLeave={() => {
-              change({ similar: null });
-            }}
-          />
-        )}
+        <Glide as="fold" gap={2.5}>
+          {!filtersOpen && (
+            <FilterLabels filters={filters} onChange={change} onProject={changeProject} />
+          )}
+        </Glide>
+        <Glide as="fold" gap={2.5}>
+          {filters.similar && (
+            <SimilarTo
+              filename={filters.similar.filename}
+              onLeave={() => {
+                change({ similar: null });
+              }}
+            />
+          )}
+        </Glide>
       </header>
       {/* The full window may have added or changed sounds since the last time. */}
-      <SampleList
-        key={query}
-        filters={query}
-        version={timesShown}
-        projectBpm={projectBpm(filters.project)}
-        projectKey={filters.project.key}
-        onFindSimilar={findSimilar}
-        onSetBpm={() => {
-          // The field can only be used while the filters are open.
-          flushSync(() => {
-            setFiltersOpen(true);
-          });
-          focusProjectBpm();
-        }}
-      >
-        <NoMatches filters={settled} onChange={setFilters} />
-      </SampleList>
+      <div data-part="sounds" data-loading={isLoading || undefined}>
+        <SampleList
+          key={list.key}
+          filters={list.query}
+          first={list.first}
+          version={timesShown}
+          projectBpm={projectBpm(filters.project)}
+          projectKey={filters.project.key}
+          onFindSimilar={findSimilar}
+          onSetBpm={() => {
+            // The field can only be used while the filters are open.
+            flushSync(() => {
+              setFiltersOpen(true);
+            });
+            focusProjectBpm();
+          }}
+        >
+          <NoMatches filters={list.filters} onChange={setFilters} />
+        </SampleList>
+      </div>
     </div>
   );
 }

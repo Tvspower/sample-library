@@ -23,7 +23,7 @@ export function PickedCollect({ sampleIds, collections, onChange }: Props) {
   return (
     <section
       aria-label="Add to collection"
-      className="motion-safe:animate-arrive absolute bottom-full left-5 z-10 mb-2 flex w-80 flex-col gap-2 rounded-xl bg-ink p-4 text-window shadow-2xl"
+      className="absolute bottom-full left-5 z-10 mb-2 flex w-80 flex-col gap-2 rounded-xl bg-ink p-4 text-window shadow-2xl"
     >
       <h2 className="text-lg font-bold">Add all to a collection</h2>
       <div className="flex max-h-56 flex-col overflow-y-auto">

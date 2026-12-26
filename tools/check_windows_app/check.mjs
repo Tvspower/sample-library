@@ -453,9 +453,11 @@ try {
     return names[0] === path.basename(sounds[0]) && names[1] === path.basename(sounds.at(-1));
   });
   await window.click("All sounds");
-  // The line about tagging can hold the same words before the list has loaded.
+  // The line about tagging can hold the same words before the list has loaded, and so can the
+  // recently used sounds, which stay until then.
   await waitFor("all sounds", () =>
-    window.evaluate(`document.querySelector("[role=status]").innerText === "${allSounds}"`),
+    window.evaluate(`document.querySelector("[data-loading]") === null &&
+      document.querySelector("[role=status]").innerText === "${allSounds}"`),
   );
   await window.evaluate(`document.body.dispatchEvent(
     new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true }))`);
