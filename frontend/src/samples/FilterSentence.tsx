@@ -14,7 +14,7 @@ const FIELD = "h-9 border-b-2 border-[#8f82a6] bg-window px-1 font-semibold text
 /** The filters, written as a sentence: "Show loops in A minor that feels warm". */
 export function FilterSentence({ filters, counts, tags, onChange }: Props) {
   return (
-    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-soft">
+    <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-soft">
       Show
       <Choice
         label="One-shots or loops"
@@ -43,7 +43,7 @@ export function FilterSentence({ filters, counts, tags, onChange }: Props) {
         label="Tag"
         value={filters.tag}
         // As wide as its longest tag, it would push the BPM to a second line.
-        className="w-24"
+        className="w-22"
         onPick={(tag) => {
           onChange({ tag });
         }}
