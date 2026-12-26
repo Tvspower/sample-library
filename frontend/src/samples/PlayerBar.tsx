@@ -101,23 +101,26 @@ export function PlayerBar({
             </span>
           )}
         </p>
-        <p className="truncate">
-          {folder !== null && (
-            <>
-              in{" "}
-              <button
-                onClick={onShowFolder}
-                aria-label={`Show the folder ${nameOf(folder)}`}
-                title="Show this folder"
-                className="underline hover:text-ink"
-              >
-                {nameOf(folder)}
-              </button>
-              {" · "}
-            </>
-          )}
-          <span>{license || "\u00a0"}</span>
-        </p>
+        <div className="flex gap-1">
+          <p className="min-w-0 truncate">
+            {folder !== null && (
+              <>
+                in{" "}
+                <button
+                  onClick={onShowFolder}
+                  aria-label={`Show the folder ${nameOf(folder)}`}
+                  title="Show this folder"
+                  className="underline hover:text-ink"
+                >
+                  {nameOf(folder)}
+                </button>
+                {" · "}
+              </>
+            )}
+            <span>{license || "\u00a0"}</span>
+          </p>
+          {sample.is_online && <ReportButton key={sample.id} sampleId={sample.id} />}
+        </div>
         <div className="mt-1.5 flex gap-1.5">
           <button onClick={onFindSimilar} className={ACTION}>
             Find similar
@@ -128,7 +131,6 @@ export function PlayerBar({
           <button onClick={onCollect} className={ACTION}>
             Collect
           </button>
-          {sample.is_online && <ReportButton key={sample.id} sampleId={sample.id} />}
           {goesInKit(sample) && (
             <button onClick={onMakeKit} className={`${ACTION} max-[800px]:hidden`}>
               Make a kit
@@ -189,6 +191,7 @@ function ReportButton({ sampleId }: { sampleId: number }) {
   const [problem, setProblem] = useState<string | null>(null);
   return (
     <>
+      ·
       <button
         onClick={() => {
           reportSample(sampleId).catch((error: unknown) => {
@@ -196,12 +199,12 @@ function ReportButton({ sampleId }: { sampleId: number }) {
           });
         }}
         title="Opens a web page to say what is wrong with this sound"
-        className={ACTION}
+        className="shrink-0 underline hover:text-ink"
       >
         Report
       </button>
       {problem && (
-        <p role="alert" className="self-center text-red-400">
+        <p role="alert" className="truncate text-red-400">
           {problem}
         </p>
       )}
