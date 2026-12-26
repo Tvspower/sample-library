@@ -18,7 +18,7 @@
   <a href="#for-developers">For developers</a>
 </p>
 
-![Klank's main window: a colored list of sounds with their kind, waveform, tempo and key. A drum loop is playing at the project's tempo.](docs/images/main-window.png)
+![Klank's main window: a list of sounds from the free library with their kind, waveform, tempo and key. A drum loop is playing at the project's 120 BPM.](docs/images/main-window.png)
 
 ## What it does
 
@@ -29,19 +29,25 @@
 - **Find similar:** lists the sounds that are closest to the one you selected.
 - **Project tempo and key:** enter or tap your BPM and pick your key, and loops play and land in your project that way. **Fits my project** hides loops that are too far from your tempo, and sounds in a key that doesn't fit.
 - **Drag and drop:** drag one or several sounds from Klank into your project. Loops land as a copy that fits its tempo and key, and **Original** gives you the untouched file.
-- **Kit maker:** picks a kick, snare, hi-hat and bass that go together from your own sounds and the free library, which you can play as a beat and drag out.
+- **Kit maker:** picks a kick, snare, hi-hat and bass that go together from your own sounds and the free library, which you can play as a beat, save and drag out.
 - **Favorites and collections:** a collection can be copied to a normal folder, which you can add to your DAW's browser.
 - **Credits:** saves a list for a collection, with the author and license of each sound where they are known.
 - **New sounds:** files you add to your folders appear in Klank after a few seconds.
+
+## The kit maker
+
+![The kit maker in use: playing a kit as a beat, where each sound lights up when it plays, then swapping the hi-hat](docs/images/kit-maker.gif)
+
+**Swap** changes one sound, and **Keep** holds on to it when you ask for a new kit. A saved kit is in your collections.
 
 ## The small window
 
 Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> in any program to open a small window that stays on top. Press the keys again to hide it.
 
 <p align="center">
-  <img src="docs/images/small-window.gif" width="340" alt="The small window in use: searching for 92bpm, playing three loops, then picking Drums and Kick">
+  <img src="docs/images/small-window.gif" width="340" alt="The small window in use: searching for house, playing three loops, then picking Drums and Kick">
   &nbsp;
-  <img src="docs/images/small-window-filters.png" width="340" alt="The small window with its filters open, showing only sounds that fit a project at 92 BPM in A minor">
+  <img src="docs/images/small-window-filters.png" width="340" alt="The small window with its filters open, showing only loops that fit a project at 90 BPM in A minor">
 </p>
 
 You can change the keys in the settings. They also work after you close the main window, because Klank keeps running next to the clock.
