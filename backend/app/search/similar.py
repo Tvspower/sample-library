@@ -94,7 +94,7 @@ class SoundVectors:
                 vectors = bytearray()
                 for row in rows:
                     ids.append(row["sample_id"])
-                    vectors += _small(row["vector"])
+                    vectors += small_vector(row["vector"])
                 self._ids = np.array(ids, dtype=np.int64)
                 self._vectors = np.frombuffer(vectors, np.int8).reshape(-1, VECTOR_LENGTH)
                 self._lengths = np.array(
@@ -106,10 +106,18 @@ class SoundVectors:
             return self._ids, self._vectors, self._lengths
 
 
-def _small(vector: bytes) -> bytes:
+def small_vector(vector: bytes) -> bytes:
     # Those of the shared library are small already.
     if len(vector) == VECTOR_LENGTH:
         return vector
     numbers = np.frombuffer(vector, dtype="<f4")
     small: bytes = (numbers / np.abs(numbers).max() * 127).round().astype(np.int8).tobytes()
     return small
+
+
+def unit_vector(vector: bytes) -> Vectors:
+    """Read a stored vector of either kind, as one of length 1."""
+    kind = np.int8 if len(vector) == VECTOR_LENGTH else np.dtype("<f4")
+    numbers = np.frombuffer(vector, kind).astype(np.float32)
+    unit: Vectors = numbers / np.linalg.norm(numbers)
+    return unit

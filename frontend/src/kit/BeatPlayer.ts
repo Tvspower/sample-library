@@ -1,4 +1,4 @@
-import { audioUrl } from "../api/client";
+import { errorMessage, fetchAudio, type Sample } from "../api/client";
 import { evenVolume } from "../samples/usePlayer";
 import { type Beat, type Part, renderBeat } from "./beat";
 import type { FilledPiece } from "./slots";
@@ -62,16 +62,17 @@ export class BeatPlayer {
     this.decoded = new Map();
     return Promise.all(
       pieces.map(async ({ slot, sample }) => {
-        const audio = before.get(sample.id) ?? (await this.read(sample.id, sample.filename));
+        const audio = before.get(sample.id) ?? (await this.read(sample));
         this.decoded.set(sample.id, audio);
         return { slot, audio, volume: evenVolume(sample.loudness) };
       }),
     );
   }
 
-  private async read(id: number, filename: string): Promise<AudioBuffer> {
-    const response = await fetch(audioUrl(id));
-    if (!response.ok) throw new Error(`${filename} could not be read.`);
-    return this.context.decodeAudioData(await response.arrayBuffer());
+  private async read({ id, filename }: Sample): Promise<AudioBuffer> {
+    const content = await fetchAudio(id).catch((reason: unknown) => {
+      throw new Error(`${filename} could not be read. ${errorMessage(reason)}`);
+    });
+    return this.context.decodeAudioData(content);
   }
 }

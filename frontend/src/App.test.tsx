@@ -2781,12 +2781,11 @@ test("the kit maker opens from the sidebar and keeps its kit", async () => {
   expect(requests.filter((request) => request.startsWith("/api/kits/new"))).toHaveLength(1);
 });
 
-test("a kit can be made around a selected kick, but not around a loop or an online one", async () => {
+test("a kit can be made around a selected kick, also an online one, but not around a loop", async () => {
   const kick = { category: "Drums", sub_category: "Kick" };
   samples = [
-    sample(7, "kick.wav", kick),
+    sample(7, "kick online.wav", { ...kick, filepath: null, is_online: true }),
     sample(8, "kick loop.wav", { ...kick, sample_type: "loop" }),
-    sample(9, "kick online.wav", { ...kick, filepath: null, is_online: true }),
   ];
   render(<App />);
   await screen.findByText("kick loop.wav");
@@ -2794,9 +2793,6 @@ test("a kit can be made around a selected kick, but not around a loop or an onli
   press("ArrowDown");
   press("ArrowDown");
   expect(screen.queryByRole("button", { name: "Make a kit" })).toBeNull();
-  press("ArrowDown");
-  expect(screen.queryByRole("button", { name: "Make a kit" })).toBeNull();
-  press("ArrowUp");
   press("ArrowUp");
   fireEvent.click(screen.getByRole("button", { name: "Make a kit" }));
 

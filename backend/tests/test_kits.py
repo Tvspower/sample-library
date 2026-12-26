@@ -1,4 +1,5 @@
 import sqlite3
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -7,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.analysis.model_files import MODEL_ID
 from app.search import kits
-from app.search.similar import VECTOR_LENGTH
+from app.search.similar import VECTOR_LENGTH, small_vector
 from tests.library import add_sound
 
 KINDS = {
@@ -30,7 +31,7 @@ def add(library: sqlite3.Connection, slot: str, path: str, **details: Any) -> in
     sample_id = add_sound(library, path, **details)
     with library:
         library.execute(
-            "UPDATE samples SET filename = ? WHERE id = ?", (path.rpartition("/")[2], sample_id)
+            "UPDATE samples SET filename = ? WHERE id = ?", (Path(path).name, sample_id)
         )
     return sample_id
 
@@ -42,6 +43,17 @@ def save_character(library: sqlite3.Connection, sample_id: int, *values: float) 
         library.execute(
             "INSERT INTO embeddings VALUES (?, ?, ?)",
             (sample_id, MODEL_ID, (vector / np.linalg.norm(vector)).tobytes()),
+        )
+
+
+def make_small(library: sqlite3.Connection, sample_id: int) -> None:
+    """Store the vector as the shared library does."""
+    where = "WHERE sample_id = ?"
+    [vector] = library.execute(f"SELECT vector FROM embeddings {where}", (sample_id,)).fetchone()  # noqa: S608
+    with library:
+        library.execute(
+            f"UPDATE embeddings SET vector = ? {where}",  # noqa: S608
+            (small_vector(vector), sample_id),
         )
 
 
@@ -76,6 +88,52 @@ def test_a_kit_has_one_usable_sound_for_each_place(
     }
 
 
+def put_online(library: sqlite3.Connection, *sample_ids: int) -> None:
+    with library:
+        library.execute("INSERT OR IGNORE INTO shared_packs VALUES (1, 'originals', 'previews')")
+        for sample_id in sample_ids:
+            library.execute("DELETE FROM sample_locations WHERE sample_id = ?", (sample_id,))
+            library.execute("INSERT INTO shared_sounds VALUES (?, 1, 0, 1, 0, 1)", (sample_id,))
+
+
+def test_sounds_that_are_only_online_are_used_too(
+    client: TestClient, library: sqlite3.Connection
+) -> None:
+    kick, other = add(library, "Kick", "kick.wav"), add(library, "Kick", "other.wav")
+    snare = add(library, "Snare", "snare.wav")
+    add(library, "Bass", "bass.wav")
+    put_online(library, kick, other, snare)
+
+    kit = client.get("/api/kits/new", params={"keep": kick}).json()
+
+    sounds = [piece["sample"] for piece in kit["pieces"]]
+    assert [sound and (sound["filename"], sound["is_online"]) for sound in sounds] == [
+        ("kick.wav", True),
+        ("snare.wav", True),
+        None,
+        ("bass.wav", False),
+    ]
+
+
+def test_downloaded_sounds_are_not_a_pack(
+    client: TestClient,
+    library: sqlite3.Connection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """They all lie in one folder, which can be inside an imported one."""
+    monkeypatch.setenv("SAMPLE_LIBRARY_ORIGINALS_DIR", str(tmp_path))
+    with library:
+        library.execute(
+            "INSERT INTO imports (folder, status) VALUES (?, 'finished')", (str(tmp_path),)
+        )
+    kick = add(library, "Kick", str(tmp_path / "Klank" / "dusty kick.wav"))
+    add(library, "Snare", str(tmp_path / "Klank" / "clean snare.wav"))
+    add(library, "Snare", str(tmp_path / "Pack" / "dusty snare.wav"))
+
+    assert new_kit(client, keep=kick)["Snare"] == "dusty snare.wav"
+
+
 def test_an_empty_library_gives_an_empty_kit(client: TestClient) -> None:
     assert set(new_kit(client).values()) == {None}
 
@@ -98,8 +156,9 @@ def test_sounds_from_one_pack_go_together(
     ]
 
 
+@pytest.mark.parametrize("some_online", [False, True])
 def test_sounds_with_the_same_character_go_together(
-    client: TestClient, library: sqlite3.Connection
+    client: TestClient, library: sqlite3.Connection, some_online: bool
 ) -> None:
     ids = {}
     for kind, slot in enumerate(KINDS):
@@ -109,6 +168,9 @@ def test_sounds_with_the_same_character_go_together(
             vector = [0.0] * (4 + 12)
             vector[kind], vector[4 + number] = 3, 1
             save_character(library, sample_id, *vector)
+            if some_online and number % 2:
+                put_online(library, sample_id)
+                make_small(library, sample_id)
 
     kit = new_kit(client, keep=ids["Kick", 7])
 

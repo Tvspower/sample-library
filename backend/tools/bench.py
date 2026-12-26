@@ -85,11 +85,11 @@ def percentile(sorted_times: list[float], percent: int) -> float:
     return sorted_times[math.ceil(len(sorted_times) * percent / 100) - 1]
 
 
-def run(sample_count: int, rounds: int) -> bool:
+def run(sample_count: int, rounds: int, online_count: int = 0) -> bool:
     """Print a table of times. Return whether 95% of every kind of request met its limit."""
     with closing(connect(database_path())) as connection:
         migrate(connection)
-        fill(connection, sample_count)
+        fill(connection, sample_count, online_count)
         started = time.perf_counter()
         index_outdated(connection)
         print(f"Indexed the words of every sound in {time.perf_counter() - started:.1f} seconds")
@@ -113,12 +113,13 @@ def run(sample_count: int, rounds: int) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--samples", type=int, default=DEFAULT_SAMPLES)
+    parser.add_argument("--online", type=int, default=0, help="how many of them are only online")
     parser.add_argument("--rounds", type=int, default=ROUNDS)
     arguments = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="sample-library-bench-") as folder:
         # Keeps the owner's real library out of it.
         os.environ["SAMPLE_LIBRARY_DATA_DIR"] = folder
-        return 0 if run(arguments.samples, arguments.rounds) else 1
+        return 0 if run(arguments.samples, arguments.rounds, arguments.online) else 1
 
 
 if __name__ == "__main__":

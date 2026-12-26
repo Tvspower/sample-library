@@ -12,9 +12,9 @@ import {
   type Collection,
   correctSample,
   errorMessage,
+  fetchAudio,
   fetchOriginal,
   fetchSamples,
-  loadAhead,
   makeMatchedCopy,
   type OptionCount,
   recordDrag,
@@ -182,7 +182,7 @@ export function SampleList({
     const timer = setTimeout(() => {
       for (const id of [after, before]) {
         // Playing the sound tries again, and says so if that fails too.
-        if (id != null) loadAhead(id).catch(() => undefined);
+        if (id != null) fetchAudio(id).catch(() => undefined);
       }
     }, REST_MS);
     return () => {
