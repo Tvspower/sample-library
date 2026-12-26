@@ -11,15 +11,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - run: |
-          for mode in without with; do for try in 1 2 3; do uv run --locked python tools/numba_control.py $mode 2>&1 | grep -E "^fine|atal|line" | head -4 | sed "s/^/CONTROL $mode $try: /"; done; done
-        shell: bash
-        working-directory: backend
-      - run: uv run --locked python -m tools.try_stretch
+      - run: uv run --locked python -m tools.try_bpm
         working-directory: backend
