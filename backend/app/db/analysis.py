@@ -34,6 +34,8 @@ def read_progress(connection: sqlite3.Connection) -> Progress:
             coalesce(sum(status = 'analyzed' AND {IS_WAITING}), 0) AS outdated,
             coalesce(sum(status = 'failed'), 0) AS failed
         FROM samples
+        -- Sounds that are only online are tagged already.
+        WHERE EXISTS (SELECT 1 FROM sample_locations WHERE sample_id = samples.id)
         """,  # noqa: S608
         {"version": ANALYSIS_VERSION},
     ).fetchone()
@@ -115,6 +117,7 @@ def find_earlier_analysis(connection: sqlite3.Connection, sample_id: int) -> Ear
             key_root, key_mode, key_confidence
         FROM analysis JOIN embeddings USING (sample_id)
         WHERE sample_id = ? AND analysis_version = ? AND model_id = ?
+            AND length(vector) = 2048 -- not one of the shared library, which are rounded
         """,
         (sample_id, SAME_AUDIO_VERSION, MODEL_ID),
     ).fetchone()

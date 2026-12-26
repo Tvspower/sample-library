@@ -3,7 +3,7 @@
 // Run on a throwaway machine as administrator:
 // node installer.mjs <installer> <unzipped app, which is changed> <folder of sounds> <screenshot folder>
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { check, importSounds, powershell, printStartTimes, runInstaller, waitFor } from "./steps.mjs";
 import { connect } from "./window.mjs";
@@ -57,13 +57,22 @@ async function close(app, folder) {
   await waitFor("the app to close", () => !runningFrom(folder));
 }
 
-/** Imports the sounds with the unzipped app, as if it were a version with an older database. */
+/** Imports the sounds with the unzipped app, then turns its database into one of a version earlier. */
 async function makeOldLibrary() {
   const backend = path.join(unzippedApp, "backend");
-  const migrations = path.join(backend, "app/db/migrations");
-  rmSync(path.join(migrations, readdirSync(migrations).sort().at(-1)));
   const data = path.join(unzippedApp, "data");
   await importSounds(backend, data, soundFolder);
+
+  // The app itself cannot run without its newest tables, so they are taken out afterwards.
+  const migrations = path.join(backend, "app/db/migrations");
+  const newest = readdirSync(migrations).filter((name) => name.endsWith(".sql")).sort().at(-1);
+  const sql = readFileSync(path.join(migrations, newest), "utf8");
+  if (/ALTER TABLE/.test(sql)) throw new Error(`Teach this check how to undo ${newest}`);
+  const undo = [...sql.matchAll(/CREATE TABLE (\w+)/g)].map(([, table]) => `DROP TABLE ${table};`);
+  undo.reverse().push(`PRAGMA user_version = ${Number.parseInt(newest, 10) - 1};`);
+  const run = "import sqlite3, sys; sqlite3.connect(sys.argv[1]).executescript(sys.argv[2])";
+  const library = path.join(data, "library.db");
+  execFileSync(path.join(backend, "python.exe"), ["-c", run, library, undo.join(" ")]);
 }
 
 /** Cuts the app's own programs off from the internet. Windows leaves 127.0.0.1 alone. */
@@ -116,7 +125,7 @@ check("uninstalling keeps the library", existsSync(path.join(unzippedApp, "data/
 check("uninstalling removes the program", !existsSync(path.join(unzippedApp, "backend")));
 
 install();
-await useApp(defaultFolder, "installed-3-new", "Add your first folder of sounds");
+await useApp(defaultFolder, "installed-3-new", "Where should your sounds come from?");
 check("a new installation goes into the person's own folder", isListed());
 // Uninstalling while the app is open has to work too.
 await uninstall(defaultFolder, "/DELETEAPPDATA");

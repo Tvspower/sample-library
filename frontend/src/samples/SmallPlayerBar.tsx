@@ -32,7 +32,7 @@ export function SmallPlayerBar({
   if (sample.sample_type === "loop" && projectBpm !== null) {
     state = sample.bpm ? `At ${String(projectBpm)} BPM` : "BPM unknown";
   }
-  if (player.failed) state = "Could not be played.";
+  if (player.failed) state = sample.is_online ? "Could not be downloaded." : "Could not be played.";
   if (sample.is_missing) state = "The file is missing. The full window can look for it.";
 
   return (

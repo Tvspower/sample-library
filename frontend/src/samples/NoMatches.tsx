@@ -16,6 +16,7 @@ interface Props {
 const EMPTY = {
   all: null,
   missing: null,
+  here: "None of your sounds are on this computer yet. Add a folder in Settings, or drag an online sound into your project.",
   favorites: "No favorites yet. Click the heart next to a sound to keep it here.",
   recent: "Nothing used yet. Drag a sound into your project, and it shows up here.",
   collections: "Nothing here yet. Select a sound and press Collect to add it.",

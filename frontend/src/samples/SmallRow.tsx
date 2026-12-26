@@ -22,7 +22,7 @@ export function SmallRow({ sample, selected, progress, onSelect, onPress, onFavo
       } ${sample.is_missing ? "opacity-50" : ""}`}
     >
       <div className="min-w-0">
-        <p className="truncate font-semibold" title={sample.filepath}>
+        <p className="truncate font-semibold" title={sample.filepath ?? undefined}>
           {sample.filename}
         </p>
         <p className="mt-0.5 flex items-center gap-2 text-xs text-soft">

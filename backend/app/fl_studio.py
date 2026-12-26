@@ -8,7 +8,9 @@ from itertools import count
 from pathlib import Path
 
 from app.analysis.clues import read_clues
-from app.db.samples import find_file, read_samples
+from app.db.samples import read_samples
+from app.shared.files import SharedFiles
+from app.shared.web import OnlineError
 
 NOT_IN_FILE_NAMES = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 RESERVED_NAMES = re.compile(r"(CON|PRN|AUX|NUL|COM\d|LPT\d)(\..*)?", re.IGNORECASE)
@@ -38,7 +40,9 @@ def last_folder(connection: sqlite3.Connection) -> str | None:
     return row["folder"] if row else None
 
 
-def copy_collection(connection: sqlite3.Connection, collection_id: int, folder: Path) -> CopyResult:
+def copy_collection(
+    connection: sqlite3.Connection, collection_id: int, folder: Path, files: SharedFiles
+) -> CopyResult:
     """Copy the sounds that are not in the collection's subfolder yet. Existing files stay as is."""
     subfolder = _subfolder(connection, collection_id, folder)
     result = CopyResult(folder / subfolder)
@@ -51,13 +55,15 @@ def copy_collection(connection: sqlite3.Connection, collection_id: int, folder: 
     ]
     for sample_id in sample_ids:
         [sample] = read_samples(connection, [sample_id])
-        if sample["filepath"] is None:
+        if sample["filepath"] is None and not sample["is_online"]:
             continue  # An edited version replaced it, and it is not shown in the collection.
         try:
-            if _copy_sound(connection, sample, collection_id, folder, subfolder):
+            if _copy_sound(connection, sample, collection_id, folder, subfolder, files):
                 result.copied += 1
             else:
                 result.already_there += 1
+        except OnlineError as error:
+            result.failed.append(FailedCopy(sample["filename"], str(error)))
         except OSError as error:
             result.failed.append(FailedCopy(sample["filename"], error.strerror or str(error)))
     return result
@@ -69,6 +75,7 @@ def _copy_sound(
     collection_id: int,
     folder: Path,
     subfolder: str,
+    files: SharedFiles,
 ) -> bool:
     """Return False when the sound was copied before."""
     earlier = connection.execute(
@@ -81,7 +88,7 @@ def _copy_sound(
     if earlier and (folder / subfolder / earlier["filename"]).exists():
         return False
 
-    source = find_file(connection, sample["id"])
+    source = files.original(connection, sample["id"])
     if source is None:
         raise FileNotFoundError(None, "The sound's file could not be found.")
     # A copy that was deleted comes back under its old name, which saved projects look for.
@@ -92,7 +99,7 @@ def _copy_sound(
     )
     partial = target.with_name("unfinished copy.part")
     try:
-        shutil.copyfile(source[0], partial)
+        shutil.copyfile(source, partial)
     except OSError:
         partial.unlink(missing_ok=True)
         raise

@@ -8,18 +8,17 @@ from xlsxwriter.exceptions import XlsxFileError
 
 from app.api.dependencies import Database
 from app.credits import CHECK, credit_files, read_credits, save_credits
+from app.search.filters import IS_LISTED
 
 router = APIRouter(prefix="/collections")
 
-# A sound without a location was replaced by an edited version of its file, and is not listed.
-SELECT_COLLECTIONS = """
+SELECT_COLLECTIONS = f"""
     SELECT id, name, (
-        SELECT count(*) FROM collection_samples
-        WHERE collection_id = collections.id
-            AND sample_id IN (SELECT sample_id FROM sample_locations)
+        SELECT count(*) FROM collection_samples JOIN samples ON samples.id = sample_id
+        WHERE collection_id = collections.id AND {IS_LISTED}
     ) AS count
     FROM collections
-"""
+"""  # noqa: S608
 
 
 class CollectionName(BaseModel):

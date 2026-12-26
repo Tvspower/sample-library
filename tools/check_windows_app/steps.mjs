@@ -1,6 +1,6 @@
 // Steps that several checks of the app share.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -57,4 +57,48 @@ export async function importSounds(backend, data, soundFolder) {
   await waitFor("the import", async () => (await (await fetch(imports)).json())[0].status === "finished");
   server.stdin.end();
   await waitFor("the backend to close", () => server.exitCode !== null);
+}
+
+const dragScript = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(import.meta.dirname, "drag.ps1")];
+
+/** Puts the app's window beside the place where files are dropped. */
+export function makeRoomForDragging(app) {
+  execFileSync("powershell", [...dragScript, "-AppId", app.pid, "-Place"], { stdio: "inherit" });
+}
+
+/** Drags a row onto another window. Returns the path of the file that landed, or null. */
+export async function dragRowOf(window, app, folder, index, ...options) {
+  const { x, y } = await window.evaluate(`(() => {
+    const row = document.querySelectorAll("[role=option]")[${index}];
+    row.scrollIntoView({ block: "nearest" });
+    const { left, top, height } = row.getBoundingClientRect();
+    return { x: Math.round(left + 40), y: Math.round(top + height / 2) };
+  })()`);
+  await window.evaluate(`(() => {
+    if (!globalThis.mouseLog) {
+      const note = (event) => {
+        const where = event.target?.innerText?.slice(0, 40).replaceAll("\\n", " ");
+        const at = Math.round(event.timeStamp);
+        mouseLog.push([at, event.type, event.buttons, event.clientX, event.clientY, where].join(" "));
+      };
+      for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
+        addEventListener(type, note, true);
+      }
+    }
+    globalThis.mouseLog = [];
+  })()`);
+  const dropLog = path.join(folder, "dropped.txt");
+  execFileSync(
+    "powershell",
+    [...dragScript, "-AppId", app.pid, "-X", x, "-Y", y, "-DropLog", dropLog, ...options],
+    { stdio: "inherit" },
+  );
+  console.log("The last the window saw of the mouse:", await window.evaluate("mouseLog.at(-1)"));
+  console.log("The press:", await window.evaluate(`mouseLog.find((line) => line.includes("pointerdown"))`));
+  if (existsSync(dropLog)) return readFileSync(dropLog, "utf8").replace("\ufeff", "").trim();
+  // A drag seldom lands nothing, and this is what tells whose fault it is.
+  if (!options.includes("-Cancel")) {
+    console.log(`Pressed at ${x}, ${y}. The window saw:`, await window.evaluate("mouseLog.slice(0, 60)"));
+  }
+  return null;
 }

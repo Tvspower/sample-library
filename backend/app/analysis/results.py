@@ -15,6 +15,9 @@ ANALYSIS_VERSION = "3"
 # Leave it empty when a new version also changes what is measured in the audio.
 SAME_AUDIO_VERSION = "2"
 
+# Names were right about 96% of the time on real Freesound uploads (Task 3.2).
+NAME_CONFIDENCE = 0.96
+
 Mode = Literal["major", "minor"]
 
 

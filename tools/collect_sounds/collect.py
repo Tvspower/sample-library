@@ -1,4 +1,4 @@
-"""Collects openly licensed sounds once, for the sample library to import later.
+"""Collects openly licensed sounds and tags them, for Klank's shared sound library.
 
 Run it again after an interruption and it continues where it stopped.
 """
@@ -20,8 +20,10 @@ import certifi
 from catalog import Catalog
 from download import DownloadError, RemoteFile, fetch
 from licenses import allowed_license
+from reuse import find_collection, klank_library
 from sources import SMALL_SOURCES, SOURCES, Source
 from spreadsheet import write_credits
+from tagging import BackgroundTagger
 
 GB = 1_000_000_000
 SPARE_BYTES = 5 * GB
@@ -40,10 +42,11 @@ def main() -> int:
     sources = SETS[options.set or _ask_which_set()]
     chosen = [source for source in sources if not options.only or source.id in options.only]
 
-    _trust_known_certificates()
-    _keep_windows_awake()
+    trust_known_certificates()
+    keep_windows_awake()
     try:
-        succeeded = run(options.folder, chosen)
+        klank = klank_library()
+        succeeded = collect_and_tag(find_collection(options.folder, klank), chosen, klank)
     except Exception:
         # Without this, a double-clicked window closes before the error can be read.
         traceback.print_exc()
@@ -62,6 +65,37 @@ def _ask_which_set() -> str:
         answer = input("Type 1 or 2 and press Enter: ").strip()
         if answer in ("1", "2"):
             return "small" if answer == "1" else "full"
+
+
+def collect_and_tag(root: Path, sources: list[Source], klank: Path | None = None) -> bool:
+    tagger = BackgroundTagger(root, klank)
+    tagger.start()
+    try:
+        collected = run(root, sources)
+        # Sounds that did arrive get their tags, even when a source has to be tried again.
+        tagger.finish()
+        return _wait_for_tags(tagger) and collected
+    finally:
+        tagger.close()
+
+
+def _wait_for_tags(tagger: BackgroundTagger) -> bool:
+    print("\nTagging the sounds that are left.")
+    progress = Progress()
+    while not tagger.is_done(1):
+        status, sounds = tagger.status, tagger.progress()
+        if status.downloaded_bytes is not None and status.download_size:
+            progress.download("AI model", status.downloaded_bytes, status.download_size)
+        else:
+            progress.show(f"  tagged {sounds.analyzed:,}, {sounds.waiting:,} to go")
+    progress.end()
+    sounds = tagger.progress()
+    print(f"{sounds.analyzed:,} sounds have tags. {sounds.failed:,} could not be read.")
+    if tagger.error or sounds.waiting:
+        print(f"The tagging stopped: {tagger.error or 'some sounds are left'}")
+        print("Start this program again to continue.")
+        return False
+    return True
 
 
 def run(root: Path, sources: list[Source]) -> bool:
@@ -117,7 +151,7 @@ def bytes_needed(sources: list[Source], downloads: Path, catalog: Catalog) -> in
 def _collect(source: Source, catalog: Catalog, folder: Path) -> None:
     size = source.unpacked_bytes if source.read_from_web else source.download_bytes
     print(f"\n{source.name}: downloading about {size / GB:.1f} GB")
-    progress = _Progress()
+    progress = Progress()
     paths: dict[str, Path | RemoteFile] = {file.name: file for file in source.read_from_web}
     paths |= {file.name: fetch(file, folder, progress.download) for file in source.files}
     progress.end()
@@ -157,7 +191,7 @@ def _save_credits(catalog: Catalog) -> bool:
     return True
 
 
-class _Progress:
+class Progress:
     def __init__(self) -> None:
         self._last = 0.0
         self._shown = False
@@ -178,7 +212,7 @@ class _Progress:
         self._shown = False
 
 
-def _trust_known_certificates() -> None:
+def trust_known_certificates() -> None:
     # Windows only adds some certificates after a browser has met them, so bring our own too.
     context = ssl.create_default_context()
     context.load_verify_locations(certifi.where())
@@ -186,7 +220,7 @@ def _trust_known_certificates() -> None:
     urllib.request.install_opener(urllib.request.build_opener(handler))
 
 
-def _keep_windows_awake() -> None:
+def keep_windows_awake() -> None:
     if sys.platform == "win32":
         continuous, system_required = 0x80000000, 0x00000001
         ctypes.windll.kernel32.SetThreadExecutionState(continuous | system_required)

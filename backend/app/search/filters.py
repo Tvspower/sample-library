@@ -17,6 +17,14 @@ MOST_STRETCH = 0.1
 
 Condition = tuple[str, list[str | float]]
 
+IS_SHARED = "EXISTS (SELECT 1 FROM shared_sounds WHERE sample_id = samples.id)"
+IS_HERE = """EXISTS (SELECT 1 FROM sample_locations
+    WHERE sample_id = samples.id AND NOT is_missing)"""
+# A sound that has neither was replaced by an edited version of its file.
+# EXISTS lets SQLite walk the name index in order. With IN, it sorts every match instead.
+IS_LISTED = f"""(EXISTS (SELECT 1 FROM sample_locations WHERE sample_id = samples.id)
+    OR {IS_SHARED})"""  # noqa: S608
+
 
 # Left alone, SQLite may pick the name index even when nothing is sorted by name. Reading the sounds
 # as they are stored is then three times faster.
@@ -78,6 +86,9 @@ class Filters(BaseModel):
     missing: bool = Field(
         default=False, description="Only show sounds whose file was gone at the last import."
     )
+    on_this_computer: bool = Field(
+        default=False, description="Leave out sounds of the shared library that are only online."
+    )
     collection: int | None = Field(default=None, description="The id of a collection.")
     recently_used: bool = Field(
         default=False, description="Only show sounds that were dragged out of the app."
@@ -97,11 +108,7 @@ class Filters(BaseModel):
 
 def matching(filters: Filters) -> Condition:
     """Return a condition on SOUNDS for those that pass every filter, and its values."""
-    # A sound without a location was replaced by an edited version of its file.
-    # EXISTS lets SQLite walk the name index in order. With IN, it sorts every match instead.
-    conditions: list[Condition] = [
-        ("EXISTS (SELECT 1 FROM sample_locations WHERE sample_id = samples.id)", [])
-    ]
+    conditions: list[Condition] = [(IS_LISTED, [])]
     if filters.q.strip():
         expression = search_expression(filters.q)
         if expression is None:
@@ -141,13 +148,9 @@ def matching(filters: Filters) -> Condition:
     if filters.favorite:
         conditions.append(("samples.id IN (SELECT sample_id FROM favorites)", []))
     if filters.missing:
-        conditions.append(
-            (
-                """NOT EXISTS (SELECT 1 FROM sample_locations
-                    WHERE sample_id = samples.id AND NOT is_missing)""",
-                [],
-            )
-        )
+        conditions.append((f"NOT {IS_HERE} AND NOT {IS_SHARED}", []))
+    if filters.on_this_computer:
+        conditions.append((IS_HERE, []))
     if filters.collection is not None:
         conditions.append(
             (

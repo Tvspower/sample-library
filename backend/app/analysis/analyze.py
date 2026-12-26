@@ -8,12 +8,10 @@ from app.analysis.classify import Guess, Vectors
 from app.analysis.clues import Clues, read_clues, read_names
 from app.analysis.key import find_key
 from app.analysis.levels import measure_levels
-from app.analysis.results import Analysis, Key, Tags
+from app.analysis.results import NAME_CONFIDENCE, Analysis, Key, Tags
 from app.analysis.rhythm import Rhythm, measure_rhythm
 from app.analysis.taxonomy import Label
 
-# Names were right about 96% of the time on real Freesound uploads (Task 3.2).
-NAME_CONFIDENCE = 0.96
 # Drums and effects can have a pitch, but rarely a useful key.
 CATEGORIES_WITHOUT_KEY = {"Drums", "FX"}
 

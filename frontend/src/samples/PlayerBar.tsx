@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
-import { type Credit, fetchCredits, type Sample } from "../api/client";
+import { type Credit, errorMessage, fetchCredits, reportSample, type Sample } from "../api/client";
 import { ClickableWaveform } from "./ClickableWaveform";
 import { kindColor } from "./kinds";
 import { PlayButton } from "./PlayButton";
@@ -49,23 +49,31 @@ export function PlayerBar({
     >
       <PlayButton sample={sample} player={player} className="size-14" />
       <div className="min-w-0 flex-2 text-sm text-soft">
-        <h2 className="truncate text-xl font-bold text-ink" title={sample.filepath}>
+        <h2 className="truncate text-xl font-bold text-ink" title={sample.filepath ?? undefined}>
           {sample.filename}
         </h2>
+        {/* Always two lines that never wrap. If the bar grew when a sound is pressed, it would cover
+            the last rows, and one of those could not be dragged. */}
         <p className="truncate">
           {TYPE_NAMES[sample.sample_type]}
-          {formatDuration(sample.duration_ms)} · {previewSpeed(sample, projectBpm)}
-          <span>{license}</span>
+          {formatDuration(sample.duration_ms)}
+          {previewSpeed(sample, projectBpm)}
+          {sample.category === null && (
+            <>
+              {" · "}
+              <span>{UNTAGGED_REASONS[sample.analysis_status]}</span>
+            </>
+          )}
+          {sample.category_unsure && (
+            <span>
+              {" · "}Not sure this is {sample.sub_category ?? sample.category}.{" "}
+              <button onClick={onConfirmKind} className="underline">
+                Yes, it is
+              </button>
+            </span>
+          )}
         </p>
-        {sample.category === null && <p>{UNTAGGED_REASONS[sample.analysis_status]}</p>}
-        {sample.category_unsure && (
-          <p>
-            Not sure this is {sample.sub_category ?? sample.category}.{" "}
-            <button onClick={onConfirmKind} className="underline">
-              Yes, it is
-            </button>
-          </p>
-        )}
+        <p className="truncate">{license || "\u00a0"}</p>
         <div className="mt-1.5 flex gap-1.5">
           <button onClick={onFindSimilar} className={ACTION}>
             Find similar
@@ -76,8 +84,15 @@ export function PlayerBar({
           <button onClick={onCollect} className={ACTION}>
             Collect
           </button>
+          {sample.is_online && <ReportButton key={sample.id} sampleId={sample.id} />}
         </div>
-        {player.failed && <p className="text-red-400">This sound could not be played.</p>}
+        {player.failed && (
+          <p className="text-red-400">
+            {sample.is_online
+              ? "This sound could not be downloaded. Are you online?"
+              : "This sound could not be played."}
+          </p>
+        )}
       </div>
       <div className="relative h-14 min-w-0 flex-1 max-[900px]:hidden">
         <ClickableWaveform
@@ -106,11 +121,36 @@ export function PlayerBar({
   );
 }
 
+/** Opens a web form, for a sound that has the wrong license or should not be in the library. */
+function ReportButton({ sampleId }: { sampleId: number }) {
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <>
+      <button
+        onClick={() => {
+          reportSample(sampleId).catch((error: unknown) => {
+            setProblem(errorMessage(error));
+          });
+        }}
+        title="Opens a web page to say what is wrong with this sound"
+        className={ACTION}
+      >
+        Report
+      </button>
+      {problem && (
+        <p role="alert" className="self-center text-red-400">
+          {problem}
+        </p>
+      )}
+    </>
+  );
+}
+
 function previewSpeed({ sample_type, bpm }: Sample, projectBpm: number | null): string {
   if (sample_type !== "loop" || projectBpm === null) return "";
   return bpm
-    ? `Previewing at ${String(projectBpm)} BPM · `
-    : "BPM unknown, plays at its own speed · ";
+    ? ` · Previewing at ${String(projectBpm)} BPM`
+    : " · BPM unknown, plays at its own speed";
 }
 
 function useLicense(sampleId: number): string {

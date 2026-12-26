@@ -65,6 +65,13 @@ jobs:
           Copy-Item -Recurse "$copy\Test Sounds" "$env:RUNNER_TEMP\Test Sounds"
           tools/check_windows_app/hide_visual_cpp.ps1 $copy "$env:RUNNER_TEMP\Test Sounds"
           node tools/check_windows_app/check.mjs $copy "$env:RUNNER_TEMP\Test Sounds" "$env:RUNNER_TEMP\screenshots"
+      - name: Use sounds that are only online
+        shell: pwsh
+        env:
+          SAMPLE_LIBRARY_ANALYSIS: "off"
+        run: |
+          Copy-Item -Recurse "dist\Klank" "$env:RUNNER_TEMP\Online App"
+          node tools/check_windows_app/online.mjs "$env:RUNNER_TEMP\Online App" "$env:RUNNER_TEMP\Online Sounds" "$env:RUNNER_TEMP\screenshots"
       - name: Install, update and remove the app
         shell: pwsh
         env:

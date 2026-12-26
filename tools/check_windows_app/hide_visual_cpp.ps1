@@ -16,13 +16,29 @@ foreach ($file in $files) {
     Write-Host "Hid $($file.Name)"
 }
 
+# The app downloads the AI engine only for people who want it. This downloads the packages in the same
+# way, but not the model of 620 MB.
+$tagger = "$env:RUNNER_TEMP/Tagger"
+$install = @'
+import sys
+from pathlib import Path
+from app.analysis.tagger import TaggerFiles
+tagger = TaggerFiles(Path(sys.argv[1]) / 'models')
+tagger._install(lambda done, total: None)
+assert tagger._has_packages()
+print('ok: downloaded and unpacked the tagger')
+'@
+& $python -c $install $tagger
+if ($LASTEXITCODE -ne 0) { throw 'The tagger could not be downloaded' }
+
 # Without this, a file left somewhere else on the machine would make the real check meaningless.
 Rename-Item "$AppFolder/backend/msvcp140.dll" 'msvcp140.dll.hidden'
-& $python -c 'import onnxruntime' 2>&1 | Out-Host
+$start = "import sys; from pathlib import Path; from app.analysis.tagger import TaggerFiles; TaggerFiles(Path(sys.argv[1]) / 'models').activate(); import onnxruntime"
+& $python -c $start $tagger 2>&1 | Out-Host
 if ($LASTEXITCODE -eq 0) { throw 'The AI engine started without msvcp140.dll, so this check proves nothing' }
 Rename-Item "$AppFolder/backend/msvcp140.dll.hidden" 'msvcp140.dll'
 Write-Host 'ok: the AI engine does not start without the Visual C++ files'
 
 # Without UTF-8, Python cannot print sound names in other alphabets here.
-& $python -X utf8 "$PSScriptRoot/analyze.py" $SoundFolder
+& $python -X utf8 "$PSScriptRoot/analyze.py" $SoundFolder $tagger
 if ($LASTEXITCODE -ne 0) { throw 'The app could not analyze sounds with its own Visual C++ files' }

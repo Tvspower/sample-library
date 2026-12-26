@@ -26,12 +26,15 @@ import { useCounts } from "./samples/useCounts";
 import { useFilters } from "./samples/useFilters";
 import { EmptyLibrary, NotOpened, Opening } from "./Screens";
 import { Settings } from "./settings/Settings";
+import { SharedProgress } from "./shared/SharedProgress";
+import { type SharedLibrary, useSharedLibrary } from "./shared/useSharedLibrary";
 import { SmallWindowButton } from "./SmallWindowButton";
 import { UpdateNotice } from "./UpdateNotice";
 
 export function App() {
   const folders = useImports();
   const { imports, error, refresh, problem, run } = folders;
+  const shared = useSharedLibrary();
   const dropping = useFolderDrop((paths) => {
     void run(() => {
       const [folder, another] = paths;
@@ -41,14 +44,18 @@ export function App() {
   });
 
   let content;
-  if (imports === null) {
+  if (imports === null || shared.status === null) {
     content = error ? <NotOpened error={error} onRetry={() => void refresh()} /> : <Opening />;
-  } else if (imports.length === 0) {
+  } else if (imports.length === 0 && ["off", "failed"].includes(shared.status.state)) {
     content = (
-      <EmptyLibrary problem={problem} onChoose={(choice) => void run(() => startChosen(choice))} />
+      <EmptyLibrary
+        problem={problem ?? shared.problem}
+        onUseShared={() => void shared.turn(true)}
+        onChoose={(choice) => void run(() => startChosen(choice))}
+      />
     );
   } else {
-    content = <Library {...folders} imports={imports} />;
+    content = <Library {...folders} imports={imports} shared={shared} />;
   }
   return (
     <>
@@ -64,9 +71,10 @@ export function App() {
 
 interface LibraryProps extends Omit<ReturnType<typeof useImports>, "refresh"> {
   imports: Import[];
+  shared: SharedLibrary;
 }
 
-function Library({ imports, running, error, problem, run, started }: LibraryProps) {
+function Library({ imports, shared, running, error, problem, run, started }: LibraryProps) {
   const { filters, settled, change, findSimilar, setFilters, changeProject } = useFilters();
   const query = toQuery(settled);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -83,7 +91,14 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
   const hasNewSounds = imports.some((item) => item.status === "running" && item.files_added > 0);
   const libraryVersion = [started, running, hasNewSounds, removed].join("/");
   // With this, the list keeps its place. A new libraryVersion starts it again.
-  const soundsVersion = `${found}/${String(tagging.analysis?.analyzed ?? 0)}`;
+  const online = shared.status?.sounds ?? 0;
+  const soundsVersion = [
+    found,
+    tagging.analysis?.analyzed ?? 0,
+    // Not each time that some were added, because there are thousands.
+    shared.status?.state,
+    online > 0,
+  ].join("/");
   // The sidebar shows what every kind would give, so the picked kind is left out.
   const { counts, tags } = useCounts(
     toQuery({
@@ -123,8 +138,7 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
       />
       <div className="mt-3 flex flex-col gap-2">
         <UpdateNotice checks={updateChecks} />
-        {/* A new key looks at the hotkey again, which may have been changed in the settings. */}
-        {isTauri() && <SmallWindowButton key={String(settingsOpen)} />}
+        {isTauri() && <SmallWindowButton />}
         <button
           aria-pressed={settingsOpen}
           onClick={() => {
@@ -151,6 +165,8 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
         {sidebar}
         <Settings
           imports={imports}
+          shared={shared}
+          tagging={tagging}
           running={running}
           problem={error ?? problem}
           onRun={run}
@@ -173,6 +189,7 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
             <SearchBox filters={filters} onChange={change} />
             <PlacePicker
               view={place.view}
+              hasOnline={online > 0}
               onPick={(view) => {
                 if (view === "collections") pickCollection(collected.collections?.[0]?.id ?? null);
                 else change({ place: { view } });
@@ -239,6 +256,7 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
           }}
           onChoose={(choice) => void run(() => startChosen(choice))}
         />
+        <SharedProgress status={shared.status} />
         <AnalysisBar analysis={tagging.analysis} error={tagging.error} onChange={tagging.update} />
         {/* A new key starts a fresh list: for each search or filter, when an import starts, when it
             has found its first sounds, and when it ends. Old answers are then never shown. */}

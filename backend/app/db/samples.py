@@ -6,6 +6,8 @@ from app.search.filters import (
     BPM_UNSURE,
     CATEGORY,
     CATEGORY_UNSURE,
+    IS_HERE,
+    IS_SHARED,
     KEY,
     KEY_UNSURE,
     SAMPLE_TYPE,
@@ -55,8 +57,8 @@ def read_samples(connection: sqlite3.Connection, sample_ids: list[int]) -> list[
             {BPM_UNSURE} AS bpm_unsure, {KEY_UNSURE} AS key_unsure,
             (SELECT filepath FROM sample_locations WHERE sample_id = samples.id
              ORDER BY is_missing, id LIMIT 1) AS filepath,
-            (SELECT min(is_missing) FROM sample_locations WHERE sample_id = samples.id)
-             AS is_missing,
+            NOT {IS_HERE} AND NOT {IS_SHARED} AS is_missing,
+            NOT {IS_HERE} AND {IS_SHARED} AS is_online,
             EXISTS (SELECT 1 FROM favorites WHERE sample_id = samples.id) AS is_favorite
         FROM {SOUNDS} WHERE samples.id IN ({", ".join("?" * len(sample_ids))})
         """,  # noqa: S608

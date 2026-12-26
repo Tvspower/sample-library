@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.api.dependencies import Database
+from app.api.dependencies import Database, OnlineFiles
 from app.fl_studio import copy_collection, last_folder
 
 router = APIRouter(prefix="/fl-studio")
@@ -39,7 +39,7 @@ def read_folder(database: Database) -> CopyFolder:
 
 
 @router.post("/copies")
-def copy_to_folder(request: CopyRequest, database: Database) -> CopyReport:
+def copy_to_folder(request: CopyRequest, database: Database, online: OnlineFiles) -> CopyReport:
     """Copy a collection's new sounds. Files that were copied before are never changed."""
     folder = Path(request.folder)
     if not folder.is_absolute():
@@ -49,7 +49,7 @@ def copy_to_folder(request: CopyRequest, database: Database) -> CopyReport:
     ).fetchone():
         raise HTTPException(404, "There is no such collection.")
     try:
-        result = copy_collection(database, request.collection_id, folder)
+        result = copy_collection(database, request.collection_id, folder, online)
     except OSError as error:
         raise HTTPException(422, f"The folder could not be made: {error.strerror}") from error
     return CopyReport.model_validate(asdict(result) | {"path": str(result.path)})

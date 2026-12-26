@@ -199,6 +199,18 @@
             "description": "Only show sounds whose file was gone at the last import."
           },
           {
+            "name": "on_this_computer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Leave out sounds of the shared library that are only online.",
+              "default": false,
+              "title": "On This Computer"
+            },
+            "description": "Leave out sounds of the shared library that are only online."
+          },
+          {
             "name": "collection",
             "in": "query",
             "required": false,
@@ -491,6 +503,18 @@
             "description": "Only show sounds whose file was gone at the last import."
           },
           {
+            "name": "on_this_computer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Leave out sounds of the shared library that are only online.",
+              "default": false,
+              "title": "On This Computer"
+            },
+            "description": "Leave out sounds of the shared library that are only online."
+          },
+          {
             "name": "collection",
             "in": "query",
             "required": false,
@@ -758,6 +782,18 @@
               "title": "Missing"
             },
             "description": "Only show sounds whose file was gone at the last import."
+          },
+          {
+            "name": "on_this_computer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Leave out sounds of the shared library that are only online.",
+              "default": false,
+              "title": "On This Computer"
+            },
+            "description": "Leave out sounds of the shared library that are only online."
           },
           {
             "name": "collection",
@@ -1031,6 +1067,18 @@
               "title": "Missing"
             },
             "description": "Only show sounds whose file was gone at the last import."
+          },
+          {
+            "name": "on_this_computer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Leave out sounds of the shared library that are only online.",
+              "default": false,
+              "title": "On This Computer"
+            },
+            "description": "Leave out sounds of the shared library that are only online."
           },
           {
             "name": "collection",
@@ -1343,6 +1391,18 @@
               "title": "Missing"
             },
             "description": "Only show sounds whose file was gone at the last import."
+          },
+          {
+            "name": "on_this_computer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Leave out sounds of the shared library that are only online.",
+              "default": false,
+              "title": "On This Computer"
+            },
+            "description": "Leave out sounds of the shared library that are only online."
           },
           {
             "name": "collection",
@@ -1676,7 +1736,7 @@
     "/api/samples/{sample_id}/audio": {
       "get": {
         "summary": "Read Audio",
-        "description": "The sound as the window can play it. Supports byte ranges.",
+        "description": "The sound as the window can play it. Supports byte ranges.\n\nThis is a smaller version of a sound that is only online.",
         "operationId": "read_audio_api_samples__sample_id__audio_get",
         "parameters": [
           {
@@ -1691,6 +1751,79 @@
         ],
         "responses": {
           "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/samples/{sample_id}/original": {
+      "post": {
+        "summary": "Fetch Original",
+        "description": "Download the sound's file if it is only online, so that it has a `filepath`.",
+        "operationId": "fetch_original_api_samples__sample_id__original_post",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sample Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/samples/{sample_id}/report": {
+      "post": {
+        "summary": "Report Sample",
+        "description": "Open a web form about a sound of the shared library in the user's browser.",
+        "operationId": "report_sample_api_samples__sample_id__report_post",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sample Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
             "description": "Successful Response"
           },
           "422": {
@@ -2236,7 +2369,7 @@
     "/api/analysis/resume": {
       "post": {
         "summary": "Resume",
-        "description": "Continue after a pause, or try again after a failure.",
+        "description": "Continue after a pause, try again after a failure, or download the tagger.",
         "operationId": "resume_api_analysis_resume_post",
         "responses": {
           "200": {
@@ -2308,6 +2441,81 @@
           }
         }
       }
+    },
+    "/api/shared-library": {
+      "get": {
+        "summary": "Read Shared Library",
+        "operationId": "read_shared_library_api_shared_library_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedLibraryStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Turn On",
+        "description": "Add the sounds of Klank's shared library, or try again after a failure.",
+        "operationId": "turn_on_api_shared_library_put",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedLibraryStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Turn Off",
+        "description": "Take the shared sounds out again. Files that were downloaded to use them stay.",
+        "operationId": "turn_off_api_shared_library_delete",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedLibraryStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shared-library/makers": {
+      "get": {
+        "summary": "Read Makers",
+        "description": "Who to thank for the sounds, with the license and the number of sounds.",
+        "operationId": "read_makers_api_shared_library_makers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Maker"
+                  },
+                  "type": "array",
+                  "title": "Response Read Makers Api Shared Library Makers Get"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2320,9 +2528,18 @@
               "idle",
               "running",
               "paused",
-              "failed"
+              "failed",
+              "needs_download"
             ],
             "title": "State"
+          },
+          "has_tagger": {
+            "type": "boolean",
+            "title": "Has Tagger"
+          },
+          "tagger_size": {
+            "type": "integer",
+            "title": "Tagger Size"
           },
           "error": {
             "anyOf": [
@@ -2373,6 +2590,8 @@
         "type": "object",
         "required": [
           "state",
+          "has_tagger",
+          "tagger_size",
           "error",
           "waiting",
           "analyzed",
@@ -2872,6 +3091,55 @@
         ],
         "title": "ImportRequest"
       },
+      "Maker": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "license_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Id"
+          },
+          "license_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Url"
+          },
+          "sounds": {
+            "type": "integer",
+            "title": "Sounds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "author",
+          "license_id",
+          "license_url",
+          "sounds"
+        ],
+        "title": "Maker"
+      },
       "OptionCount": {
         "properties": {
           "value": {
@@ -2928,7 +3196,14 @@
             "title": "Filename"
           },
           "filepath": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Filepath"
           },
           "duration_ms": {
@@ -2938,6 +3213,10 @@
           "is_missing": {
             "type": "boolean",
             "title": "Is Missing"
+          },
+          "is_online": {
+            "type": "boolean",
+            "title": "Is Online"
           },
           "analysis_status": {
             "type": "string",
@@ -3036,6 +3315,7 @@
           "filepath",
           "duration_ms",
           "is_missing",
+          "is_online",
           "analysis_status",
           "category",
           "sub_category",
@@ -3061,7 +3341,14 @@
             "title": "Filename"
           },
           "filepath": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Filepath"
           },
           "duration_ms": {
@@ -3071,6 +3358,10 @@
           "is_missing": {
             "type": "boolean",
             "title": "Is Missing"
+          },
+          "is_online": {
+            "type": "boolean",
+            "title": "Is Online"
           },
           "analysis_status": {
             "type": "string",
@@ -3190,6 +3481,7 @@
           "filepath",
           "duration_ms",
           "is_missing",
+          "is_online",
           "analysis_status",
           "category",
           "sub_category",
@@ -3250,6 +3542,54 @@
           "sounds_to_check"
         ],
         "title": "SavedCredits"
+      },
+      "SharedLibraryStatus": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "off",
+              "downloading",
+              "adding",
+              "on",
+              "removing",
+              "failed"
+            ],
+            "title": "State"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "sounds": {
+            "type": "integer",
+            "title": "Sounds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "done",
+          "total",
+          "error",
+          "sounds"
+        ],
+        "title": "SharedLibraryStatus"
       },
       "ValidationError": {
         "properties": {

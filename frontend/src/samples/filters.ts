@@ -6,6 +6,8 @@ export type Place =
   | { view: "all" }
   | { view: "favorites" }
   | { view: "missing" }
+  /** Without the sounds of the shared library that are only online. */
+  | { view: "here" }
   /** Sounds that were dragged out of the app, the latest first. */
   | { view: "recent" }
   // Without a collection to show, the id is null.
@@ -52,6 +54,7 @@ export function toQuery(filters: Filters): string {
   const query = new URLSearchParams(kind ? kindFilters(kind) : []);
   if (place.view === "favorites") query.set("favorite", "true");
   if (place.view === "recent") query.set("recently_used", "true");
+  if (place.view === "here") query.set("on_this_computer", "true");
   if (place.view === "missing") query.set("missing", "true");
   if (place.view === "collections" && place.id !== null) {
     query.set("collection", String(place.id));

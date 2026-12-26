@@ -46,7 +46,7 @@ export function SampleRow({ sample, selected, progress, onSelect, onPress, onFav
       ) : (
         <span className="truncate px-2.5 text-sm text-dim">{untaggedLabel(sample)}</span>
       )}
-      <span className="truncate font-semibold" title={sample.filepath}>
+      <span className="truncate font-semibold" title={sample.filepath ?? undefined}>
         {sample.filename}
       </span>
       {sample.is_missing ? (

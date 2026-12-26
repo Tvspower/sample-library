@@ -1,11 +1,20 @@
 [project]
 name = "collect-sounds"
-version = "1.0.0"
-description = "One-time collector of openly licensed sounds"
+version = "1.1.0"
+description = "Collects and tags openly licensed sounds"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "certifi",     # up-to-date certificates for HTTPS downloads (MPL-2.0)
     "xlsxwriter",  # writes Credits.xlsx (BSD-2-Clause)
+    # Klank's own import and analysis in backend/app need these. test_tagging.py checks that the
+    # versions are the same as Klank's, because another version could give other tags.
+    "librosa",
+    "numpy",
+    "onnxruntime",
+    "pydantic",
+    "pyloudnorm",
+    "soundfile",
+    "tokenizers<1",
 ]
 
 [dependency-groups]
@@ -16,6 +25,7 @@ package = false
 
 [tool.ruff]
 line-length = 100
+src = [".", "../../backend"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "PTH", "SIM", "ANN"]
@@ -27,10 +37,15 @@ select = ["E", "F", "I", "B", "UP", "S", "PTH", "SIM", "ANN"]
 
 [tool.mypy]
 strict = true
+mypy_path = "../../backend"
 
 [[tool.mypy.overrides]]
-module = "xlsxwriter"
+module = ["onnxruntime", "pyloudnorm", "soundfile", "tokenizers", "xlsxwriter"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+module = "app.*"  # checked in backend
+follow_imports = "silent"
+
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".", "../../backend"]
