@@ -14,8 +14,18 @@ export interface Match {
 
 // The backend refuses longer ones. They are songs, not loops.
 const LONGEST_MS = 60_000;
+// A folder with a BPM in its name can hold short hits too.
+const SHORTEST_MS = 1000;
 // Half a thousandth is 4 ms in an 8 second loop, which nobody hears.
 const SAME_SPEED = 0.0005;
+
+/** Whether a sound has a tempo to keep. Many loops have a BPM in their name, but not the word "loop". */
+export function isLoop({ sample_type, bpm, duration_ms }: Sample): boolean {
+  return (
+    sample_type === "loop" ||
+    (sample_type === "unknown" && bpm !== null && duration_ms >= SHORTEST_MS)
+  );
+}
 
 /** The change that makes a loop fit, or null when it fits as it is or cannot be matched. */
 export function matchOf(
@@ -23,21 +33,21 @@ export function matchOf(
   projectBpm: number | null,
   projectKey: string,
 ): Match | null {
-  if (sample.sample_type !== "loop" || sample.duration_ms > LONGEST_MS) return null;
-  const { bpm, bpm_unsure } = sample;
+  if (!isLoop(sample) || sample.duration_ms > LONGEST_MS) return null;
+  const { bpm } = sample;
   const exact = matchingSpeed(sample, projectBpm);
   const speed = Math.abs(exact - 1) < SAME_SPEED ? 1 : exact;
   const semitones = matchingSemitones(sample, projectKey);
-  // A wrong guess would make those programs spoil a loop that was fine.
-  const tempo = bpm ? (projectBpm ?? (bpm_unsure ? null : bpm)) : null;
+  // An unsure BPM counts too: when it is wrong, it is nearly always half or double, which still fits.
+  const tempo = bpm ? (projectBpm ?? bpm) : null;
   if (speed === 1 && semitones === 0 && tempo === null) return null;
   return { speed, semitones, tempo, bpm: bpm && projectBpm !== null ? bpm * exact : null };
 }
 
 /** The speed at which a loop goes with the project. A loop at half or double its BPM goes too. */
-export function matchingSpeed({ sample_type, bpm }: Sample, projectBpm: number | null): number {
-  if (sample_type !== "loop" || !bpm || projectBpm === null) return 1;
-  const speed = projectBpm / bpm;
+export function matchingSpeed(sample: Sample, projectBpm: number | null): number {
+  if (!isLoop(sample) || !sample.bpm || projectBpm === null) return 1;
+  const speed = projectBpm / sample.bpm;
   return speed / 2 ** Math.round(Math.log2(speed));
 }
 
