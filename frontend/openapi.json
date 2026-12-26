@@ -2970,6 +2970,93 @@
         }
       }
     },
+    "/api/feedback": {
+      "get": {
+        "summary": "Read Feedback Links",
+        "operationId": "read_feedback_links_api_feedback_get",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.+-]{1,40}$",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/feedback/{page}": {
+      "post": {
+        "summary": "Open Feedback Page",
+        "description": "Open one of the pages in the user's browser.",
+        "operationId": "open_feedback_page_api_feedback__page__post",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "form",
+                "github"
+              ],
+              "type": "string",
+              "title": "Page"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.+-]{1,40}$",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/shared-library": {
       "get": {
         "summary": "Read Shared Library",
@@ -3516,6 +3603,29 @@
           "favorite"
         ],
         "title": "FavoriteSelection"
+      },
+      "Feedback": {
+        "properties": {
+          "versions": {
+            "type": "string",
+            "title": "Versions"
+          },
+          "form": {
+            "type": "string",
+            "title": "Form"
+          },
+          "github": {
+            "type": "string",
+            "title": "Github"
+          }
+        },
+        "type": "object",
+        "required": [
+          "versions",
+          "form",
+          "github"
+        ],
+        "title": "Feedback"
       },
       "FilterCounts": {
         "properties": {

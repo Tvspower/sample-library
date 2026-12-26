@@ -689,6 +689,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Feedback Links */
+        get: operations["read_feedback_links_api_feedback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Feedback Page
+         * @description Open one of the pages in the user's browser.
+         */
+        post: operations["open_feedback_page_api_feedback__page__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shared-library": {
         parameters: {
             query?: never;
@@ -894,6 +931,15 @@ export interface components {
             sample_ids: number[];
             /** Favorite */
             favorite: boolean;
+        };
+        /** Feedback */
+        Feedback: {
+            /** Versions */
+            versions: string;
+            /** Form */
+            form: string;
+            /** Github */
+            github: string;
         };
         /** FilterCounts */
         FilterCounts: {
@@ -2577,6 +2623,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CopyReport"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_feedback_links_api_feedback_get: {
+        parameters: {
+            query: {
+                version: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_feedback_page_api_feedback__page__post: {
+        parameters: {
+            query: {
+                version: string;
+            };
+            header?: never;
+            path: {
+                page: "form" | "github";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
