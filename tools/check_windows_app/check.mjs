@@ -16,7 +16,7 @@ addLongPaths();
 const sounds = readdirSync(soundFolder, { recursive: true })
   .map((name) => path.join(soundFolder, name))
   .filter((file) => path.extname(file) && file.length <= LONGEST_PATH)
-  .sort((a, b) => (path.basename(a) < path.basename(b) ? -1 : 1));
+  .sort((a, b) => hasNoKind(a) - hasNoKind(b) || (path.basename(a) < path.basename(b) ? -1 : 1));
 // In a folder of its own, because sounds from several packs can be dragged together.
 const otherSound = path.join(`${soundFolder} 2`, "From Another Pack.wav");
 mkdirSync(path.dirname(otherSound));
@@ -32,6 +32,11 @@ function addLongPaths() {
   mkdirSync(path.dirname(tooLong));
   writeSound(longest, 1);
   writeSound(tooLong, 2);
+}
+
+/** The only sound whose name says nothing about its kind. The app lists those after the others. */
+function hasNoKind(file) {
+  return path.basename(file).startsWith("Long Path");
 }
 
 /** The app shows identical files once, so each copy needs a different last byte. */
