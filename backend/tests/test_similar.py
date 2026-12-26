@@ -10,9 +10,11 @@ from fastapi.testclient import TestClient
 
 from app.analysis.classify import Vectors
 from app.analysis.model_files import MODEL_ID
+from app.analysis.tagger import TaggerFiles
 from app.search import descriptions, idle
-from app.search.descriptions import DescriptionReader, ModelMissingError
+from app.search.descriptions import DescriptionReader
 from app.search.filters import Filters
+from app.search.known_words import describe
 from app.search.similar import VECTOR_LENGTH, SoundVectors
 from tests.library import add_sound
 
@@ -153,7 +155,7 @@ def test_the_model_is_freed_when_unused_and_loaded_again(
 
     monkeypatch.setattr(idle, "IDLE_SECONDS", 0.2)
     monkeypatch.setattr(DescriptionReader, "_load", load)
-    reader = DescriptionReader(tmp_path)
+    reader = DescriptionReader(tmp_path, TaggerFiles(tmp_path))
     reader.read("dusty")
     reader.read("bright")
     assert len(loaded) == 1
@@ -183,10 +185,7 @@ def test_search_by_description(client: TestClient, monkeypatch: pytest.MonkeyPat
     assert model.texts == ["dusty", "bright"]
 
 
-def test_description_without_the_model(client: TestClient) -> None:
-    response = client.get("/api/samples/by-description?description=dusty")
-
-    assert response.status_code == 503
+def test_an_empty_description_is_refused(client: TestClient) -> None:
     assert client.get("/api/samples/by-description?description=%20").status_code == 422
 
 
@@ -196,7 +195,7 @@ def test_only_the_latest_descriptions_are_remembered(
     model = StandInModel()
     monkeypatch.setattr(DescriptionReader, "_load", lambda _: model)
     monkeypatch.setattr(descriptions, "REMEMBERED_DESCRIPTIONS", 1)
-    reader = DescriptionReader(tmp_path)
+    reader = DescriptionReader(tmp_path, TaggerFiles(tmp_path))
 
     for text in ("dusty", "bright", "bright", "dusty"):
         reader.read(text)
@@ -207,5 +206,7 @@ def test_only_the_latest_descriptions_are_remembered(
 def test_a_half_downloaded_model_counts_as_missing(tmp_path: Path) -> None:
     (tmp_path / "tokenizer.json").write_text("{}")
 
-    with pytest.raises(ModelMissingError):
-        DescriptionReader(tmp_path).read("dusty")
+    reader = DescriptionReader(tmp_path, TaggerFiles(tmp_path))
+    assert reader.read("dusty").tolist() == describe("dusty").tolist()
+    # The model is used as soon as it is there.
+    assert not reader._remembered

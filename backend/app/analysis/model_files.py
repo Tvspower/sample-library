@@ -1,10 +1,12 @@
-"""Downloads the AI model once and checks that it arrived intact."""
+"""Downloads the AI model and other files once, and checks that they arrived intact."""
 
 import hashlib
 import urllib.request
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+
+from app.certificates import trusted_certificates
 
 # Saved with every vector, because vectors from different models cannot be compared.
 MODEL_ID = "laion/clap-htsat-unfused"
@@ -69,9 +71,11 @@ def _download(file: ModelFile, folder: Path) -> Iterator[int]:
     partial = folder / f"{file.name}.part"
     digest = hashlib.sha256()
     received = 0
-    # The addresses are fixed in this file, so no other kind of link can get here.
+    # The addresses come with the app, so no other kind of link can get here.
     with (
-        urllib.request.urlopen(file.url, timeout=TIMEOUT_SECONDS) as response,  # noqa: S310
+        urllib.request.urlopen(  # noqa: S310
+            file.url, timeout=TIMEOUT_SECONDS, context=trusted_certificates()
+        ) as response,
         partial.open("wb") as output,
     ):
         while chunk := response.read(CHUNK_BYTES):

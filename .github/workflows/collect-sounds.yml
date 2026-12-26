@@ -2,9 +2,16 @@ name: Sound collector
 
 on:
   push:
-    paths: ["tools/collect_sounds/**", "tools/scan_for_viruses.ps1", ".github/workflows/collect-sounds.yml"]
-  # Called by release.yml.
-  workflow_call:
+    paths:
+      - "tools/collect_sounds/**"
+      - "tools/copy_visual_cpp.ps1"
+      - "tools/scan_for_viruses.ps1"
+      - ".github/workflows/collect-sounds.yml"
+      # The collector tags with Klank's own code.
+      - "backend/app/analysis/**"
+      - "backend/app/db/**"
+      - "backend/app/ingest/**"
+      - "backend/uv.lock"
 
 permissions:
   contents: read
@@ -41,6 +48,8 @@ jobs:
       - run: ./package_windows.ps1
       - name: Check that the program starts
         run: '& "dist/Sound Collector/Sound Collector.bat" --help'
+      - name: Check that the parts for the tagging load
+        run: '& "dist/Sound Collector/program/python.exe" -c "import app.analysis.worker, app.analysis.clap"'
       - name: Scan it with Microsoft Defender
         run: ../scan_for_viruses.ps1 "dist/Sound Collector"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

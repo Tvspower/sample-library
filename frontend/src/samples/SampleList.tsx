@@ -12,7 +12,9 @@ import {
   type Collection,
   correctSample,
   errorMessage,
+  fetchOriginal,
   fetchSamples,
+  loadAhead,
   type OptionCount,
   recordDrag,
   type Sample,
@@ -20,7 +22,7 @@ import {
 } from "../api/client";
 import { CollectMenu } from "../collections/CollectMenu";
 import { MissingSound } from "../missing/MissingSound";
-import { dragFile } from "./dragFile";
+import { dragFile, watchMouseButton } from "./dragFile";
 import { KindMenu, type KindOfSample } from "./KindMenu";
 import { ListHeader } from "./ListHeader";
 import { PlayerBar } from "./PlayerBar";
@@ -36,6 +38,8 @@ const ROW_HEIGHT = 42;
 const SMALL_ROW_HEIGHT = 54;
 // Enough rows that holding an arrow key does not outrun the loading.
 const LOAD_AHEAD = 50;
+// Holding an arrow key passes many sounds, which should not all be downloaded.
+const REST_MS = 150;
 
 interface Props {
   filters: string;
@@ -75,6 +79,8 @@ export function SampleList({
   // By how many rows the visible sounds moved. A new object for each time.
   const [shift, setShift] = useState({ rows: 0 });
   const [problem, setProblem] = useState<string | null>(null);
+  /** About a drag of an online sound. */
+  const [notice, setNotice] = useState<string | null>(null);
   const [panel, setPanel] = useState<"tags" | "collect" | null>(null);
   const player = usePlayer(projectBpm);
   const scroller = useRef<HTMLDivElement>(null);
@@ -133,15 +139,55 @@ export function SampleList({
     if (panel === "tags" && selected !== null) virtualizer.scrollToIndex(selected);
   }, [panel, selected, listHeight, virtualizer]);
 
+  // The neighbors of the selected sound are likely to be played next.
+  const [before, after] = [-1, 1].map((step) => {
+    const neighbor = selected === null ? undefined : sampleAt(selected + step);
+    return neighbor?.is_online ? neighbor.id : null;
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      for (const id of [after, before]) {
+        // Playing the sound tries again, and says so if that fails too.
+        if (id != null) loadAhead(id).catch(() => undefined);
+      }
+    }, REST_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [before, after]);
+
   const select = (index: number, position = 0) => {
     const sample = sampleAt(index);
     // Still loading. The next key press tries again.
     if (!sample) return;
     if (index !== selected) setPanel(null);
+    setNotice(null);
     setSelected(index);
     virtualizer.scrollToIndex(index);
     if (sample.is_missing) player.stop();
     else player.play(sample, position);
+  };
+
+  const dragOriginal = async (sample: Sample, onDropped: () => void) => {
+    if (!sample.is_online) {
+      await dragFile(sample, onDropped);
+      return;
+    }
+    setNotice(`Downloading ${sample.filename}…`);
+    const button = watchMouseButton();
+    try {
+      const downloaded = await fetchOriginal(sample.id);
+      replace(downloaded);
+      // Windows would drop the file at once if the button is up already.
+      if (button.isDown()) {
+        setNotice(null);
+        await dragFile(downloaded, onDropped);
+      } else {
+        setNotice(`${sample.filename} is ready. Drag it again.`);
+      }
+    } finally {
+      button.stop();
+    }
   };
 
   const drag = (sample: Sample) => {
@@ -153,7 +199,8 @@ export function SampleList({
         setProblem(`The sound could not be added to recently used: ${errorMessage(reason)}`);
       });
     };
-    dragFile(sample, remember).catch((reason: unknown) => {
+    dragOriginal(sample, remember).catch((reason: unknown) => {
+      setNotice(null);
       setProblem(`The sound could not be dragged: ${errorMessage(reason)}`);
     });
   };
@@ -240,7 +287,7 @@ export function SampleList({
   return (
     <>
       <p role="status" className="px-5 py-3 text-sm text-soft">
-        {error ?? problem ?? summary(total, notCompared, filters)}
+        {error ?? problem ?? notice ?? summary(total, notCompared, filters)}
       </p>
       {total !== 0 && editing && <ListHeader />}
       <div

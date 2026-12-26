@@ -50,11 +50,15 @@ def test_very_short_and_invalid_samples(tmp_path: Path) -> None:
 def test_peaks_are_worked_out_once(database: sqlite3.Connection, tmp_path: Path) -> None:
     kick = write_tone(tmp_path / "kick.wav")
     sample = add_sample(database)
-    first = load_waveform(database, sample, kick)
+    with database:
+        database.execute(
+            "INSERT INTO sample_locations (sample_id, filepath) VALUES (?, ?)", (sample, str(kick))
+        )
+    first = load_waveform(database, sample)
     kick.unlink()
 
-    assert load_waveform(database, sample, kick) == first
-    assert len(first) == 200
+    assert load_waveform(database, sample) == first
+    assert first and len(first) == 200
 
 
 def test_unreadable_audio_is_reported(tmp_path: Path) -> None:

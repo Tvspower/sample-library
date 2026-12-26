@@ -14,6 +14,8 @@ export type ImportFailure = components["schemas"]["ImportFailure"];
 export type OptionCount = components["schemas"]["OptionCount"];
 export type FilterCounts = components["schemas"]["FilterCounts"];
 export type AnalysisStatus = components["schemas"]["AnalysisStatus"];
+export type SharedMaker = components["schemas"]["Maker"];
+export type SharedLibraryStatus = components["schemas"]["SharedLibraryStatus"];
 
 /** The backend refused a request. The message is meant for the person. */
 export class ApiError extends Error {
@@ -62,6 +64,16 @@ export function correctSample(sampleId: number, correction: Correction) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(correction),
   });
+}
+
+/** Downloads the sound's file if it is only online. Its filepath is never empty afterwards. */
+export function fetchOriginal(sampleId: number) {
+  return fetchJson<SampleDetails>(`/api/samples/${String(sampleId)}/original`, { method: "POST" });
+}
+
+/** Lets the backend get the preview of an online sound, so that it plays at once later. */
+export async function loadAhead(sampleId: number) {
+  await (await request(`/api/samples/${String(sampleId)}/audio`)).arrayBuffer();
 }
 
 export async function removeMissingSample(sampleId: number) {
@@ -134,6 +146,11 @@ export function fetchCredits(sampleId: number, signal: AbortSignal) {
   return fetchJson<Credit[]>(`/api/samples/${String(sampleId)}/credits`, { signal });
 }
 
+/** Opens a web form about a sound of the shared library in the browser. */
+export async function reportSample(sampleId: number) {
+  await request(`/api/samples/${String(sampleId)}/report`, { method: "POST" });
+}
+
 export function fetchImports() {
   return fetchJson<Import[]>("/api/imports");
 }
@@ -164,6 +181,18 @@ export function pauseAnalysis() {
 
 export function resumeAnalysis() {
   return fetchJson<AnalysisStatus>("/api/analysis/resume", { method: "POST" });
+}
+
+export function fetchSharedLibrary() {
+  return fetchJson<SharedLibraryStatus>("/api/shared-library");
+}
+
+export function turnSharedLibrary(on: boolean) {
+  return fetchJson<SharedLibraryStatus>("/api/shared-library", { method: on ? "PUT" : "DELETE" });
+}
+
+export function fetchSharedMakers() {
+  return fetchJson<SharedMaker[]>("/api/shared-library/makers");
 }
 
 /** The folder that collections were copied to last. */

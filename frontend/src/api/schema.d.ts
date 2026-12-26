@@ -191,10 +191,52 @@ export interface paths {
         /**
          * Read Audio
          * @description The sound as the window can play it. Supports byte ranges.
+         *
+         *     This is a smaller version of a sound that is only online.
          */
         get: operations["read_audio_api_samples__sample_id__audio_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/samples/{sample_id}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch Original
+         * @description Download the sound's file if it is only online, so that it has a `filepath`.
+         */
+        post: operations["fetch_original_api_samples__sample_id__original_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/samples/{sample_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report Sample
+         * @description Open a web form about a sound of the shared library in the user's browser.
+         */
+        post: operations["report_sample_api_samples__sample_id__report_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -424,7 +466,7 @@ export interface paths {
         put?: never;
         /**
          * Resume
-         * @description Continue after a pause, or try again after a failure.
+         * @description Continue after a pause, try again after a failure, or download the tagger.
          */
         post: operations["resume_api_analysis_resume_post"];
         delete?: never;
@@ -470,6 +512,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shared-library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Shared Library */
+        get: operations["read_shared_library_api_shared_library_get"];
+        /**
+         * Turn On
+         * @description Add the sounds of Klank's shared library, or try again after a failure.
+         */
+        put: operations["turn_on_api_shared_library_put"];
+        post?: never;
+        /**
+         * Turn Off
+         * @description Take the shared sounds out again. Files that were downloaded to use them stay.
+         */
+        delete: operations["turn_off_api_shared_library_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shared-library/makers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Makers
+         * @description Who to thank for the sounds, with the license and the number of sounds.
+         */
+        get: operations["read_makers_api_shared_library_makers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -480,7 +567,11 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "idle" | "running" | "paused" | "failed";
+            state: "idle" | "running" | "paused" | "failed" | "needs_download";
+            /** Has Tagger */
+            has_tagger: boolean;
+            /** Tagger Size */
+            tagger_size: number;
             /** Error */
             error: string | null;
             /** Waiting */
@@ -664,6 +755,17 @@ export interface components {
             /** Folder */
             folder: string;
         };
+        /** Maker */
+        Maker: {
+            /** Author */
+            author: string | null;
+            /** License Id */
+            license_id: string | null;
+            /** License Url */
+            license_url: string | null;
+            /** Sounds */
+            sounds: number;
+        };
         /** OptionCount */
         OptionCount: {
             /** Value */
@@ -690,11 +792,13 @@ export interface components {
             /** Filename */
             filename: string;
             /** Filepath */
-            filepath: string;
+            filepath: string | null;
             /** Duration Ms */
             duration_ms: number;
             /** Is Missing */
             is_missing: boolean;
+            /** Is Online */
+            is_online: boolean;
             /**
              * Analysis Status
              * @enum {string}
@@ -731,11 +835,13 @@ export interface components {
             /** Filename */
             filename: string;
             /** Filepath */
-            filepath: string;
+            filepath: string | null;
             /** Duration Ms */
             duration_ms: number;
             /** Is Missing */
             is_missing: boolean;
+            /** Is Online */
+            is_online: boolean;
             /**
              * Analysis Status
              * @enum {string}
@@ -786,6 +892,22 @@ export interface components {
             excel_file: string;
             /** Sounds To Check */
             sounds_to_check: number;
+        };
+        /** SharedLibraryStatus */
+        SharedLibraryStatus: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "off" | "downloading" | "adding" | "on" | "removing" | "failed";
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Error */
+            error: string | null;
+            /** Sounds */
+            sounds: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -850,6 +972,8 @@ export interface operations {
                 favorite?: boolean;
                 /** @description Only show sounds whose file was gone at the last import. */
                 missing?: boolean;
+                /** @description Leave out sounds of the shared library that are only online. */
+                on_this_computer?: boolean;
                 /** @description The id of a collection. */
                 collection?: number | null;
                 /** @description Only show sounds that were dragged out of the app. */
@@ -908,6 +1032,8 @@ export interface operations {
                 favorite?: boolean;
                 /** @description Only show sounds whose file was gone at the last import. */
                 missing?: boolean;
+                /** @description Leave out sounds of the shared library that are only online. */
+                on_this_computer?: boolean;
                 /** @description The id of a collection. */
                 collection?: number | null;
                 /** @description Only show sounds that were dragged out of the app. */
@@ -964,6 +1090,8 @@ export interface operations {
                 favorite?: boolean;
                 /** @description Only show sounds whose file was gone at the last import. */
                 missing?: boolean;
+                /** @description Leave out sounds of the shared library that are only online. */
+                on_this_computer?: boolean;
                 /** @description The id of a collection. */
                 collection?: number | null;
                 /** @description Only show sounds that were dragged out of the app. */
@@ -1020,6 +1148,8 @@ export interface operations {
                 favorite?: boolean;
                 /** @description Only show sounds whose file was gone at the last import. */
                 missing?: boolean;
+                /** @description Leave out sounds of the shared library that are only online. */
+                on_this_computer?: boolean;
                 /** @description The id of a collection. */
                 collection?: number | null;
                 /** @description Only show sounds that were dragged out of the app. */
@@ -1079,6 +1209,8 @@ export interface operations {
                 favorite?: boolean;
                 /** @description Only show sounds whose file was gone at the last import. */
                 missing?: boolean;
+                /** @description Leave out sounds of the shared library that are only online. */
+                on_this_computer?: boolean;
                 /** @description The id of a collection. */
                 collection?: number | null;
                 /** @description Only show sounds that were dragged out of the app. */
@@ -1313,6 +1445,66 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fetch_original_api_samples__sample_id__original_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sample_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_sample_api_samples__sample_id__report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sample_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1827,6 +2019,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_shared_library_api_shared_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedLibraryStatus"];
+                };
+            };
+        };
+    };
+    turn_on_api_shared_library_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedLibraryStatus"];
+                };
+            };
+        };
+    };
+    turn_off_api_shared_library_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedLibraryStatus"];
+                };
+            };
+        };
+    };
+    read_makers_api_shared_library_makers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Maker"][];
                 };
             };
         };

@@ -15,6 +15,24 @@ export function ownDragDroppedInside() {
   droppedInside = true;
 }
 
+/** Follows whether the mouse button is still down, from the moment that a drag starts. */
+export function watchMouseButton(): { isDown: () => boolean; stop: () => void } {
+  let down = true;
+  const listener = (event: MouseEvent) => {
+    if (event.type === "mouseup" || event.buttons === 0) down = false;
+  };
+  // While the button is down, these also arrive from outside the window.
+  window.addEventListener("mouseup", listener, true);
+  window.addEventListener("mousemove", listener, true);
+  return {
+    isDown: () => down,
+    stop: () => {
+      window.removeEventListener("mouseup", listener, true);
+      window.removeEventListener("mousemove", listener, true);
+    },
+  };
+}
+
 /**
  * Drags the original file out of the window, as File Explorer would.
  * Calls onDropped when it lands in another program.

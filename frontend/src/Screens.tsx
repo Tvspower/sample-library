@@ -34,21 +34,30 @@ export function Opening() {
 }
 
 interface EmptyLibraryProps {
+  /** Uses the shared library instead of a folder. */
+  onUseShared: () => void;
   problem: string | null;
   onChoose: (folder: Promise<string | null>) => void;
 }
 
-export function EmptyLibrary({ problem, onChoose }: EmptyLibraryProps) {
+export function EmptyLibrary({ problem, onUseShared, onChoose }: EmptyLibraryProps) {
   return (
     <Screen>
-      <h2 className={TITLE}>Add your first folder of sounds</h2>
+      <h2 className={TITLE}>Where should your sounds come from?</h2>
       <p className={TEXT}>
-        The app listens to each sound and sorts it by kind, tempo and key. Your files stay where
-        they are and are never changed.
+        Klank has its own library of sounds that are free to use in your music, already sorted by
+        kind, tempo and key. They stay online until you use one.
+      </p>
+      <button onClick={onUseShared} className={MAIN_BUTTON}>
+        Use Klank’s free library
+      </button>
+      <p className={`${TEXT} mt-4`}>
+        You can also add your own folder, now or later. Klank sorts its sounds by their names, and
+        can listen to them too. Your files stay where they are and are never changed.
       </p>
       <FolderChooser
         label="Choose a folder"
-        className={MAIN_BUTTON}
+        className="h-12 rounded-xl bg-raised px-6 hover:bg-selected disabled:opacity-50"
         disabled={false}
         onChoose={onChoose}
       />

@@ -160,3 +160,17 @@ The owner compared it with several new drawings. `frontend/public/logo.svg` is t
 The owner asked whether Python makes the start slow. Most of the time went to loading packages that only the tagging needs, and version 0.3.0 stops doing that at the start. On a Linux test machine, Python then needs about half a second before it can answer, which is the most a rewrite could save there.
 
 It would mean building about 3,900 lines again, plus 3,500 lines of tests. The tagging depends most on Python, because of `librosa`, and replacing that could change tags. The other parts could move to Rust one at a time, if measurements on a real PC ever ask for it.
+
+## 2026-12-25: A shared, tagged sound library on GitHub, in version 0.4.0
+
+The owner wants everyone to have a tagged library without the AI model, at no cost. The sounds and their tags are made once with the collector and hosted as release files in a separate GitHub organization. Klank will show the whole library from one list, stream small previews, and download an original only when it is dragged. The plan: https://claude.ai/artifact/Bv5xXioFTei6Uugx14H4De
+
+The collector tags with Klank's own import and analysis, on a library of its own, so the tags are the same as Klank's. Hugging Face, Cloudflare R2 and the Internet Archive were compared. GitHub is the only one whose stated free limits fit 57 GB, but it may slow down or suspend an account with far more traffic than others. The list therefore holds the download addresses, so that the files can move.
+
+## 2026-12-26: How Klank uses the shared library
+
+- **One database.** Klank adds the list to the user's own database, so search, filters and "Find similar" treat both kinds of sounds the same. The user turns it on, on the first screen or in the settings.
+- **Originals** are only downloaded when someone starts to drag one. They are saved in `Music\Klank` and never deleted, because a song may use them. Previews take at most 500 MB of the disk.
+- **The tagger is optional.** Its packages (118 MB) and model (621 MB) are only downloaded for people who want their own folders tagged by listening. Whoever has the model already keeps it. Everyone's sounds are sorted by their names first.
+- **Descriptions without the model.** The model worked out 2,400 common words beforehand, and Klank takes the average of the words in a description. In a test with 549 sounds and 38 descriptions, 8 of the 10 best sounds were also among the model's best 30. It is weaker for some, such as "retro video game sound", where only 3 were. Klank names the words it does not know.
+- **Vectors** take one byte per number instead of four, which hardly changes the order of similar sounds.

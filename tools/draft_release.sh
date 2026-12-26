@@ -4,7 +4,6 @@ set -euo pipefail
 built=$1
 
 version=$(jq -r .version frontend/src-tauri/tauri.conf.json)
-collector=$(sed -n 's/^version = "\(.*\)"/\1/p' tools/collect_sounds/pyproject.toml)
 if gh release view "v$version" >/dev/null 2>&1; then
   echo "::error::Version $version already has a page. Raise the version in frontend/src-tauri/tauri.conf.json."
   exit 1
@@ -20,7 +19,6 @@ files=$(mktemp -d)
 cp "$built/klank-installer/Klank Setup.exe" "$files/Klank-Setup-$version.exe"
 # Unlike the zip command, Python marks names such as "Café Kick.wav" in a way that Windows reads.
 (cd "$built/klank-windows" && python3 -m zipfile -c "$files/Klank-$version.zip" "Klank")
-(cd "$built/sound-collector-windows" && python3 -m zipfile -c "$files/Sound-Collector-$collector.zip" "Sound Collector")
 
 # The app only installs an update that is signed for exactly this version. The key is in the
 # TAURI_SIGNING_ variables.
@@ -50,7 +48,7 @@ rm "$files/$setup.sig"
 
 notes=$(mktemp)
 cat > "$notes" <<END
-Klank $version finds, tags and plays the sounds on your PC, and drags them into FL Studio. It is free, and needs Windows 10 or 11.
+Klank $version finds, tags and plays the sounds on your PC, and drags them into your DAW. It is free, and needs Windows 10 or 11.
 
 ## What's new
 $changes
@@ -61,7 +59,6 @@ $changes
 |---|---|
 | \`Klank-Setup-$version.exe\` | **Most people need only this.** It installs the app, without an administrator. |
 | \`Klank-$version.zip\` | The same app without an installer. Unzip it and open \`Klank.exe\`. |
-| \`Sound-Collector-$collector.zip\` | Optional. Downloads free sounds to fill your library. |
 | \`latest.json\` | Not for you. The app reads it to find updates. |
 
 Windows does not know who made them, so your browser or Windows may warn about an unknown publisher. These are their SHA-256 checksums:
@@ -70,7 +67,7 @@ Windows does not know who made them, so your browser or Windows may warn about a
 $(cd "$files" && sha256sum -- *)
 \`\`\`
 
-The first time it tags sounds, the app downloads its AI model (620 MB). After that it works without the internet.
+Klank can also listen to sounds and find their kind, tempo and key. It asks before it downloads what that needs (740 MB, once).
 
 The code is under the MIT License. \`Licenses.txt\` in the app's folder has the licenses of the free software inside. The app also contains Microsoft's Visual C++ files, under [Microsoft's terms](https://learn.microsoft.com/visualstudio/releases/2026/redistribution).
 END

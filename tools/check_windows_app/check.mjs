@@ -2,10 +2,10 @@
 // Needs WebView2's debugging port, see .github/workflows/windows-app.yml.
 // Run on a throwaway machine: node check.mjs <app folder> <folder of sounds> <screenshot folder>
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { printStartTimes } from "./steps.mjs";
+import { dragRowOf, makeRoomForDragging, printStartTimes } from "./steps.mjs";
 import { connect } from "./window.mjs";
 
 const [appFolder, soundFolder, screenshotFolder] = process.argv.slice(2);
@@ -149,24 +149,7 @@ async function waitFor(what, check, seconds = 40) {
   throw new Error(`Timed out waiting for ${what}`);
 }
 
-const dragScript = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(import.meta.dirname, "drag.ps1")];
-
-/** Drags a row onto another window. Returns the path of the file that landed, or null. */
-async function dragRow(index, ...options) {
-  const { x, y } = await window.evaluate(`(() => {
-    const row = document.querySelectorAll("[role=option]")[${index}];
-    row.scrollIntoView({ block: "nearest" });
-    const { left, top, height } = row.getBoundingClientRect();
-    return { x: Math.round(left + 40), y: Math.round(top + height / 2) };
-  })()`);
-  const dropLog = path.join(screenshotFolder, "dropped.txt");
-  execFileSync(
-    "powershell",
-    [...dragScript, "-AppId", app.pid, "-X", x, "-Y", y, "-DropLog", dropLog, ...options],
-    { stdio: "inherit" },
-  );
-  return existsSync(dropLog) ? readFileSync(dropLog, "utf8").replace("\ufeff", "").trim() : null;
-}
+const dragRow = (index, ...options) => dragRowOf(window, app, screenshotFolder, index, ...options);
 
 /** The folders where Windows programs usually leave their files. */
 function userFolders() {
@@ -176,7 +159,10 @@ function userFolders() {
 
 /** Opens the panel or list behind a button, once the button is there. */
 async function clickWhenShown(text) {
-  await waitFor(`the button "${text}"`, () => window.shows(text));
+  await waitFor(`the button "${text}"`, () =>
+    window.evaluate(`[...document.querySelectorAll("button")]
+      .some((button) => button.innerText === ${JSON.stringify(text)})`),
+  );
   await window.click(text);
 }
 
@@ -212,7 +198,7 @@ const before = new Set(userFolders());
 let app = startApp();
 let window = await connect();
 try {
-  await waitFor("the empty library", () => window.shows("Add your first folder of sounds"));
+  await waitFor("the empty library", () => window.shows("Where should your sounds come from?"));
   printStartTimes(appFolder);
 
   await window.click("Choose a folder");
@@ -264,7 +250,7 @@ try {
     })()`),
   );
   // Before any row is measured, because the filters wrap in a narrower window and push the rows down.
-  execFileSync("powershell", [...dragScript, "-AppId", app.pid, "-Place"], { stdio: "inherit" });
+  makeRoomForDragging(app);
   await sleep(1000);
   for (const [index, file] of sounds.entries()) {
     const landed = await dragRow(index);

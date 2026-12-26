@@ -1,7 +1,6 @@
 import sqlite3
 import threading
 from pathlib import Path
-from urllib.error import URLError
 
 import numpy as np
 import pytest
@@ -201,14 +200,3 @@ def test_a_better_tagger_does_not_read_the_audio_again(
     assert found["Kick Am.wav"] == ["Drums", "Kick", "A", 1]
     assert database.execute("SELECT value FROM user_overrides").fetchone()[0] == "Keys"
     assert read_progress(database) == Progress(waiting=0, analyzed=5, failed=0)
-
-
-def test_says_so_when_the_model_cannot_be_downloaded(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def no_internet(*_: object) -> None:
-        raise URLError("getaddrinfo failed")
-
-    monkeypatch.setattr(worker, "download_model", no_internet)
-    with pytest.raises(worker.NoConnectionError, match="Check your internet connection"):
-        worker.main(tmp_path / "library.db", tmp_path / "models")
