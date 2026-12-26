@@ -1297,7 +1297,7 @@ test("the settings say whether Klank keeps running and starts with Windows", asy
     },
   });
   render(<App />);
-  fireEvent.click(await screen.findByText("Settings"));
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
   const keep = await screen.findByRole("switch", { name: "Keep running when I close the window" });
   const start = await screen.findByRole("switch", { name: "Start Klank with Windows" });
   expect([keep.ariaChecked, start.ariaChecked]).toEqual(["true", "false"]);
@@ -2110,7 +2110,7 @@ describe("dragging loops in the project's BPM and key", () => {
     press("ArrowDown");
     expect(screen.getByText("at 110 BPM, +2 semitones")).toBeTruthy();
 
-    fireEvent.click(screen.getByText("Settings"));
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     fireEvent.click(screen.getByLabelText("Match loops to my project when I drag them"));
     press("Escape");
     dragOut(await within(await screen.findByLabelText("Sounds")).findByText("loop.wav"));

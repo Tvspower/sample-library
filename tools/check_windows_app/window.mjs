@@ -40,9 +40,10 @@ export async function connect({ small = false } = {}) {
   return {
     evaluate,
     shows: (text) => evaluate(`document.body?.innerText.includes(${JSON.stringify(text)}) ?? false`),
+    /** Presses the button with this text, or with this name if it only has an icon. */
     click: (text) =>
       evaluate(`[...document.querySelectorAll("button")]
-        .find((button) => button.innerText === ${JSON.stringify(text)}).click()`),
+        .find((button) => [button.innerText, button.ariaLabel].includes(${JSON.stringify(text)})).click()`),
     press: async (key, { ctrlAlt = false } = {}) => {
       const modifiers = ctrlAlt ? CTRL_AND_ALT : 0;
       const event = { key, code: key, windowsVirtualKeyCode: KEY_CODES[key], modifiers };

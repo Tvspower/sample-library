@@ -13,6 +13,7 @@ import { useFolderDrop } from "./imports/useFolderDrop";
 import { useImports } from "./imports/useImports";
 import { KitMaker } from "./kit/KitMaker";
 import { useKit } from "./kit/useKit";
+import { KitMakerButton } from "./KitMakerButton";
 import { MissingNotice } from "./missing/MissingNotice";
 import { useMissingCount } from "./missing/useMissingCount";
 import { ProjectSentence } from "./project/ProjectSentence";
@@ -30,10 +31,10 @@ import { useCounts } from "./samples/useCounts";
 import { useFilters } from "./samples/useFilters";
 import { EmptyLibrary, NotOpened, Opening } from "./Screens";
 import { Settings } from "./settings/Settings";
+import { SettingsButton } from "./SettingsButton";
 import { SharedProgress } from "./shared/SharedProgress";
 import { type SharedLibrary, useSharedLibrary } from "./shared/useSharedLibrary";
 import { SmallWindowButton } from "./SmallWindowButton";
-import { Bottom, GearButton, V } from "./Mock";
 import { UpdateNotice } from "./UpdateNotice";
 
 export function App() {
@@ -136,7 +137,7 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
   const failed = imports.reduce((sum, { files_failed }) => sum + files_failed, 0);
   const sidebar = (
     <aside className="flex w-60 shrink-0 flex-col bg-sidebar px-2.5 pb-3.5">
-      {V === "3" ? <div className="flex items-center justify-between"><AppName /><GearButton onClick={() => { setSettingsOpen(true); }} className="mt-2 size-10" /></div> : <AppName />}
+      <AppName />
       <KindList
         counts={counts}
         type={settled.type}
@@ -150,27 +151,22 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
       />
       <div className="mt-3 flex flex-col gap-2">
         <UpdateNotice checks={updateChecks} />
-{V !== "now" ? <Bottom kit={() => { setKitOpen(true); }} settings={() => { setSettingsOpen(true); }} /> : <>        <button
-          aria-pressed={kitOpen && !settingsOpen}
+        <KitMakerButton
+          open={kitOpen && !settingsOpen}
           onClick={() => {
             setKitOpen(settingsOpen || !kitOpen);
             setSettingsOpen(false);
           }}
-          className={`h-9 rounded-lg hover:bg-selected ${kitOpen && !settingsOpen ? "bg-selected" : "bg-raised"}`}
-        >
-          Kit maker
-        </button>
-        {isTauri() && <SmallWindowButton />}
-        <button
-          aria-pressed={settingsOpen}
-          onClick={() => {
-            setSettingsOpen(!settingsOpen);
-          }}
-          className={`h-9 rounded-lg hover:bg-selected ${settingsOpen ? "bg-selected" : "bg-raised"}`}
-        >
-          Settings
-        </button>
-</>}
+        />
+        <div className="flex items-start gap-2">
+          <SettingsButton
+            open={settingsOpen}
+            onClick={() => {
+              setSettingsOpen(!settingsOpen);
+            }}
+          />
+          {isTauri() && <SmallWindowButton />}
+        </div>
         {failed > 0 && !running && (
           <p className="px-3 text-sm text-amber-400">
             {failed === 1 ? "1 file" : `${failed.toLocaleString("en")} files`} could not be added.

@@ -1,4 +1,3 @@
-import { EXTRA } from "../Mock";
 import type { Place } from "./filters";
 
 interface Props {
@@ -32,7 +31,7 @@ export function PlacePicker({ view, hasOnline, onPick }: Props) {
             className={`h-11.5 rounded-lg px-3 whitespace-nowrap ${
               option.view === view
                 ? "bg-ink font-semibold text-window"
-                : EXTRA ? "text-soft hover:bg-raised" : "bg-raised hover:bg-selected"
+                : "bg-raised hover:bg-selected"
             }`}
           >
             {option.label}

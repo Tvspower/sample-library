@@ -10,7 +10,7 @@ export function SmallWindowButton() {
   const error = problem ?? hotkey.error;
 
   return (
-    <div className="text-sm">
+    <div className="min-w-0 flex-1 text-sm">
       <button
         title="A small window that stays on top of other programs"
         onClick={() => {
@@ -19,10 +19,10 @@ export function SmallWindowButton() {
             setProblem(errorMessage(reason));
           });
         }}
-        className="flex min-h-13 w-full flex-col items-center justify-center rounded-lg bg-raised hover:bg-selected"
+        className="flex min-h-13 w-full flex-col items-center justify-center rounded-xl bg-raised px-1 hover:bg-selected"
       >
         <span className="text-base leading-5">Small window</span>{" "}
-        {hotkey.works && <span className="text-soft">{hotkey.keys}</span>}
+        {hotkey.works && <span className="wrap-anywhere text-soft">{hotkey.keys}</span>}
       </button>
       {!hotkey.works && (
         <p className="px-3 pt-1 text-red-400">
