@@ -1518,7 +1518,7 @@ test("loops are played at the project's BPM, also at half or double", async () =
   expect(speedOfLastSound()).toBeCloseTo(184 / 180);
   press("ArrowDown");
   expect(speedOfLastSound()).toBe(1);
-  expect(await screen.findByText(/plays at its own speed/)).toBeTruthy();
+  expect(await screen.findByText(/BPM unknown/)).toBeTruthy();
   press("ArrowDown");
   expect(speedOfLastSound()).toBe(1);
 });
@@ -2048,7 +2048,7 @@ describe("dragging loops in the project's BPM and key", () => {
 
   test("without a project BPM, a loop carries its own, and a hint leads to the field", async () => {
     localStorage.setItem("project BPM", "");
-    samples = [sample(1, "loop.wav", loop), sample(2, "unsure.wav", { ...loop, bpm_unsure: true })];
+    samples = [sample(1, "loop.wav", loop), sample(2, "guitar.wav", { ...loop, bpm: null })];
     const { unmount } = render(<App />);
     dragOut(await screen.findByText("loop.wav"));
     await waitFor(() => {
@@ -2060,12 +2060,38 @@ describe("dragging loops in the project's BPM and key", () => {
     unmount();
 
     render(<SmallWindow />);
-    const [, unsure] = await screen.findAllByRole("option");
+    const [, guitar] = await screen.findAllByRole("option");
     press("ArrowDown");
     fireEvent.click(screen.getByText("Set your project's BPM"));
     expect(document.activeElement).toBe(screen.getByLabelText("Project BPM"));
-    if (unsure) dragOut(unsure);
-    expect(dragged().at(-1)).toBe("D:\\Pack\\unsure.wav");
+    if (guitar) dragOut(guitar);
+    expect(dragged().at(-1)).toBe("D:\\Pack\\guitar.wav");
+    press("ArrowDown");
+    expect(screen.getByText("BPM unknown")).toBeTruthy();
+  });
+
+  test.each([
+    ["an unsure BPM", { bpm_unsure: true }, 1],
+    ["a BPM in its name, but not the word loop", { sample_type: "unknown" }, 1],
+    ["a short hit from a folder with a BPM", { sample_type: "unknown", duration_ms: 400 }, 0],
+  ] as const)("a sound carries its tempo or not: %s", async (_, changes, copies) => {
+    localStorage.setItem("project BPM", "");
+    samples = [sample(1, "sound.wav", { ...loop, duration_ms: 4000, ...changes })];
+    render(<SmallWindow />);
+    dragOut(await screen.findByRole("option"));
+    await waitFor(() => {
+      expect(dragged()).toHaveLength(1);
+    });
+    expect(matches).toHaveLength(copies);
+  });
+
+  test("a loop without a BPM leads to the field where the user can set it", async () => {
+    samples = [sample(1, "loop.wav", { ...loop, bpm: null })];
+    render(<App />);
+    fireEvent.click(await screen.findByText("loop.wav"));
+    press("ArrowDown");
+    fireEvent.click(screen.getByText("Set it, so the loop fits your project"));
+    expect(await screen.findByLabelText("BPM")).toBeTruthy();
   });
 
   test("a loop that is let go too early, or cannot be copied, says so and is not dragged", async () => {
@@ -2610,6 +2636,9 @@ describe("the order of the list", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "newest" } });
+    await waitFor(() => {
+      expect(document.querySelector("[data-loading]")).toBeNull();
+    });
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove Newest first" }));
     await screen.findByText("snare.wav");
@@ -2999,4 +3028,35 @@ test("a kit can be made around a selected kick, also an online one, but not arou
   expect(requests.filter((request) => request.startsWith("/api/kits/new"))).toEqual([
     "/api/kits/new?keep=7",
   ]);
+});
+
+test("a collection opens in the kit maker if its sounds make a kit", async () => {
+  samples = [
+    sample(1, "clap.wav", { category: "Drums", sub_category: "Clap" }),
+    sample(2, "sub.wav", { category: "Bass", filepath: null, is_online: true }),
+    sample(3, "snare.wav", { category: "Drums", sub_category: "Snare" }),
+  ];
+  collected = [1, 2, 3];
+  collections = [{ id: 1, name: "Night", count: 3 }];
+  render(<App />);
+  await screen.findByText("snare.wav");
+  fireEvent.click(screen.getByRole("button", { name: "Collections" }));
+  await waitFor(() => {
+    expect(requests).toContain("/api/samples?collection=1&limit=4&offset=0");
+  });
+  await screen.findByText("snare.wav");
+  // A kit has no room for two snares.
+  expect(screen.queryByRole("button", { name: "Open in kit maker" })).toBeNull();
+  cleanup();
+
+  collected = [1, 2];
+  collections = [{ id: 1, name: "Night", count: 2 }];
+  render(<App />);
+  await screen.findByText("snare.wav");
+  fireEvent.click(screen.getByRole("button", { name: "Collections" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open in kit maker" }));
+
+  expect(within(screen.getByLabelText("Snare")).getByText("clap.wav")).toBeTruthy();
+  expect(within(screen.getByLabelText("Bass")).getByText("sub.wav")).toBeTruthy();
+  expect(requests.some((request) => request.startsWith("/api/kits/new"))).toBe(false);
 });

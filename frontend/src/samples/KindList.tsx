@@ -1,3 +1,4 @@
+import { Glide } from "../Glide";
 import type { FilterCounts } from "../api/client";
 import type { Filters } from "./filters";
 import { countKind, type Kind, KINDS, type PickedKind, UNTAGGED } from "./kinds";
@@ -48,24 +49,26 @@ export function KindList({ counts, type, picked, onPick }: Props) {
               <span className="flex-1 whitespace-nowrap">{kind.name}</span>{" "}
               <Count value={counts && countKind(counts, { kind, part: null })} />
             </button>
-            {open && kind.parts.length > 0 && (
-              <div className="py-1 pl-10">
-                {kind.parts.map((part) => (
-                  <button
-                    key={part}
-                    aria-pressed={picked.part === part}
-                    onClick={() => {
-                      onPick({ kind, part: picked.part === part ? null : part });
-                    }}
-                    className={`${BUTTON} h-7 text-sm ${picked.part === part ? "bg-raised" : ""}`}
-                    style={{ color: picked.part === part ? kind.color : undefined }}
-                  >
-                    <span className="flex-1">{part}</span>{" "}
-                    <Count value={counts && countKind(counts, { kind, part })} />
-                  </button>
-                ))}
-              </div>
-            )}
+            <Glide as="fold">
+              {open && kind.parts.length > 0 && (
+                <div className="py-1 pl-10">
+                  {kind.parts.map((part) => (
+                    <button
+                      key={part}
+                      aria-pressed={picked.part === part}
+                      onClick={() => {
+                        onPick({ kind, part: picked.part === part ? null : part });
+                      }}
+                      className={`${BUTTON} h-7 text-sm ${picked.part === part ? "bg-raised" : ""}`}
+                      style={{ color: picked.part === part ? kind.color : undefined }}
+                    >
+                      <span className="flex-1">{part}</span>{" "}
+                      <Count value={counts && countKind(counts, { kind, part })} />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Glide>
           </div>
         );
       })}

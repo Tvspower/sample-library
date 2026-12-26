@@ -16,6 +16,7 @@ interface Props {
 
 export function Waveform({ sampleId, color, progress }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [wasLoaded] = useState(() => loaded.has(sampleId));
   const { peaks, failed } = usePeaks(sampleId);
 
   useEffect(() => {
@@ -46,7 +47,13 @@ export function Waveform({ sampleId, color, progress }: Props) {
   }, [peaks, color, progress]);
 
   if (failed) return <span className="text-xs text-red-400">Can’t be read</span>;
-  return <canvas ref={canvas} className="block size-full" aria-hidden />;
+  return (
+    <canvas
+      ref={canvas}
+      className={`block size-full ${peaks && !wasLoaded ? "motion-safe:animate-appear" : ""}`}
+      aria-hidden
+    />
+  );
 }
 
 function usePeaks(sampleId: number) {

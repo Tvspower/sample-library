@@ -1,5 +1,5 @@
 import type { Sample } from "../api/client";
-import { describeMatch, type Match } from "../project/match";
+import { describeMatch, isLoop, type Match } from "../project/match";
 import { ClickableWaveform } from "./ClickableWaveform";
 import { DragButton } from "./DragButton";
 import { kindColor } from "./kinds";
@@ -36,9 +36,8 @@ export function SmallPlayerBar({
   const color = kindColor(sample.category);
   const kind = sample.sub_category ?? sample.category;
   let state: string | null = null;
-  if (sample.sample_type === "loop" && projectBpm !== null) {
-    state = sample.bpm ? `At ${String(projectBpm)} BPM` : "BPM unknown";
-  }
+  if (sample.bpm && projectBpm !== null && isLoop(sample)) state = `At ${String(projectBpm)} BPM`;
+  if (sample.sample_type === "loop" && sample.bpm === null) state = "BPM unknown";
   const change = match && describeMatch(match);
   if (change) state = `At ${change}`;
   if (player.failed) state = sample.is_online ? "Could not be downloaded." : "Could not be played.";

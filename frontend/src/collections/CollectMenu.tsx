@@ -46,7 +46,7 @@ export function CollectMenu({ sampleId, collections, onChange }: Props) {
   return (
     <section
       aria-label="Add to collection"
-      className="motion-safe:animate-arrive absolute right-5 bottom-full z-10 mb-2 flex w-80 flex-col gap-2 rounded-xl bg-ink p-4 text-window shadow-2xl"
+      className="absolute right-5 bottom-full z-10 mb-2 flex w-80 flex-col gap-2 rounded-xl bg-ink p-4 text-window shadow-2xl"
     >
       <h2 className="text-lg font-bold">Add to collection</h2>
       {holding && (

@@ -25,6 +25,7 @@ import {
 } from "../api/client";
 import { CollectMenu } from "../collections/CollectMenu";
 import { folderOf } from "../folders/paths";
+import { Glide } from "../Glide";
 import { MissingSound } from "../missing/MissingSound";
 import { findFlStudioFolder } from "../collections/flStudioFolderChoice";
 import { type Match, matchOf } from "../project/match";
@@ -44,6 +45,7 @@ import { usePicked } from "./usePicked";
 import { usePlayback } from "./usePlayback";
 import { usePlayer } from "./usePlayer";
 import { useRowDrag } from "./useRowDrag";
+import type { FirstPage } from "./useNextList";
 import { useSamplePages } from "./useSamplePages";
 
 const ROW_HEIGHT = 42;
@@ -61,6 +63,8 @@ export interface ListPlace {
 
 interface Props {
   filters: string;
+  /** The first sounds, if they are loaded already. */
+  first: FirstPage | null;
   /** Where the list starts, such as where it was before the settings were opened. */
   start?: ListPlace | null;
   /** Called with the last place when the list goes away, and with null when it is there. */
@@ -102,6 +106,7 @@ async function copyOf({ id }: Sample, match: Match): Promise<string> {
 
 export function SampleList({
   filters,
+  first: firstPage,
   start,
   onPlace,
   projectBpm,
@@ -135,6 +140,7 @@ export function SampleList({
   const { total, notCompared, error, refreshes, sampleAt, loadRange, replace } = useSamplePages(
     filters,
     version,
+    firstPage,
     {
       keep: () => [firstVisible(), selected].filter((index) => index !== null),
       onMoved: (moved) => {
@@ -168,6 +174,7 @@ export function SampleList({
     estimateSize: () => rowHeight,
     overscan: 10,
   });
+  const [fadesIn] = useState(!firstPage);
   const rows = virtualizer.getVirtualItems();
 
   const arrived = expected && sampleAt(expected.index);
@@ -482,7 +489,12 @@ export function SampleList({
         className="min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]"
       >
         {total === 0 && filters && children}
-        <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
+        <div
+          // A new one fades in when the sounds are there.
+          key={String(isLoaded)}
+          className={`relative ${fadesIn ? "motion-safe:animate-appear" : ""}`}
+          style={{ height: virtualizer.getTotalSize() }}
+        >
           {rows.map((row) => (
             <div
               key={row.key}
@@ -518,29 +530,33 @@ export function SampleList({
         </div>
       </div>
       {picked.size > 0 && (
-        <div className="relative shrink-0">
-          {editing && panel === "tags" && (
-            <PickedTags
-              sampleIds={[...picked.keys()]}
-              tags={editing.tags}
-              onSaved={(changed) => {
-                showPickedChanged(changed);
-                setPanel(null);
-                scroller.current?.focus();
-              }}
-              onClose={() => {
-                setPanel(null);
-                scroller.current?.focus();
-              }}
-            />
-          )}
-          {editing && panel === "collect" && (
-            <PickedCollect
-              sampleIds={[...picked.keys()]}
-              collections={editing.collections}
-              onChange={editing.onCollect}
-            />
-          )}
+        <div className="motion-safe:animate-arrive relative shrink-0">
+          <Glide as="fold">
+            {editing && panel === "tags" && (
+              <PickedTags
+                sampleIds={[...picked.keys()]}
+                tags={editing.tags}
+                onSaved={(changed) => {
+                  showPickedChanged(changed);
+                  setPanel(null);
+                  scroller.current?.focus();
+                }}
+                onClose={() => {
+                  setPanel(null);
+                  scroller.current?.focus();
+                }}
+              />
+            )}
+          </Glide>
+          <Glide as="rise" className="absolute inset-x-0 top-0 z-10">
+            {editing && panel === "collect" && (
+              <PickedCollect
+                sampleIds={[...picked.keys()]}
+                collections={editing.collections}
+                onChange={editing.onCollect}
+              />
+            )}
+          </Glide>
           <PickedBar
             samples={[...picked.values()]}
             small={!editing}
@@ -561,17 +577,19 @@ export function SampleList({
         </div>
       )}
       {selectedSample && !editing && (
-        <div className="relative shrink-0">
-          {panel === "tags" && (
-            <KindMenu
-              sample={selectedSample}
-              onPick={(kind) => {
-                saveKind(selectedSample.id, kind);
-                setPanel(null);
-                scroller.current?.focus();
-              }}
-            />
-          )}
+        <div className="motion-safe:animate-arrive relative shrink-0">
+          <Glide as="rise" className="absolute inset-x-0 top-0 z-10">
+            {panel === "tags" && (
+              <KindMenu
+                sample={selectedSample}
+                onPick={(kind) => {
+                  saveKind(selectedSample.id, kind);
+                  setPanel(null);
+                  scroller.current?.focus();
+                }}
+              />
+            )}
+          </Glide>
           <SmallPlayerBar
             sample={selectedSample}
             projectBpm={projectBpm}
@@ -591,18 +609,20 @@ export function SampleList({
           />
         </div>
       )}
-      {selectedSample && editing && panel === "tags" && (
-        <TagEditor
-          key={`editor ${String(selectedSample.id)}`}
-          sampleId={selectedSample.id}
-          tags={editing.tags}
-          onSaved={showCorrected}
-          onClose={() => {
-            setPanel(null);
-            scroller.current?.focus();
-          }}
-        />
-      )}
+      <Glide as="fold">
+        {selectedSample && editing && panel === "tags" && (
+          <TagEditor
+            key={`editor ${String(selectedSample.id)}`}
+            sampleId={selectedSample.id}
+            tags={editing.tags}
+            onSaved={showCorrected}
+            onClose={() => {
+              setPanel(null);
+              scroller.current?.focus();
+            }}
+          />
+        )}
+      </Glide>
       {selectedSample?.is_missing && editing && (
         <MissingSound
           key={selectedSample.id}
@@ -611,15 +631,17 @@ export function SampleList({
         />
       )}
       {selectedSample && !selectedSample.is_missing && editing && (
-        <div className="relative shrink-0">
-          {panel === "collect" && (
-            <CollectMenu
-              key={`collect ${String(selectedSample.id)}`}
-              sampleId={selectedSample.id}
-              collections={editing.collections}
-              onChange={editing.onCollect}
-            />
-          )}
+        <div className="motion-safe:animate-arrive relative shrink-0">
+          <Glide as="rise" className="absolute inset-x-0 top-0 z-10">
+            {panel === "collect" && (
+              <CollectMenu
+                key={`collect ${String(selectedSample.id)}`}
+                sampleId={selectedSample.id}
+                collections={editing.collections}
+                onChange={editing.onCollect}
+              />
+            )}
+          </Glide>
           <PlayerBar
             key={selectedSample.id}
             sample={selectedSample}

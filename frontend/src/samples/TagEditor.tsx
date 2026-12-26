@@ -47,7 +47,7 @@ export function TagEditor({ sampleId, tags, onSaved, onClose }: Props) {
   return (
     <section
       aria-label="Edit tags"
-      className="motion-safe:animate-unfold flex shrink-0 flex-col gap-3 border-b border-line bg-bar px-5 py-4"
+      className="flex shrink-0 flex-col gap-3 border-b border-line bg-bar px-5 py-4"
     >
       {error && (
         <p role="alert" className="text-red-400">
