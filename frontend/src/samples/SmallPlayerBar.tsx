@@ -54,7 +54,7 @@ export function SmallPlayerBar({
             key={sample.id}
             sampleId={sample.id}
             color={color}
-            progress={player.progress}
+            progress={player.playing ? player.progress : undefined}
             onPlayFrom={(position) => {
               player.play(sample, position);
             }}

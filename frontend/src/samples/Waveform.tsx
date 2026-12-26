@@ -1,60 +1,78 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchWaveform } from "../api/client";
+import { drawWaveform, type Peaks } from "./drawWaveform";
 
 // Rows that only fly past while scrolling should not each ask for a waveform.
 const LOAD_DELAY_MS = 80;
 
-const loaded = new Map<number, Uint8Array>();
+const loaded = new Map<number, Peaks>();
 
-export function Waveform({ sampleId, color }: { sampleId: number; color: string }) {
+interface Props {
+  sampleId: number;
+  color: string;
+  /** Left out while the sound does not play. */
+  progress?: (() => number) | undefined;
+}
+
+export function Waveform({ sampleId, color, progress }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [failed, setFailed] = useState(false);
+  const { peaks, failed } = usePeaks(sampleId);
 
   useEffect(() => {
-    const show = (peaks: Uint8Array) => {
-      if (canvas.current) draw(canvas.current, peaks, color);
+    const element = canvas.current;
+    if (!element || !peaks) return;
+    const swells = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const show = () => {
+      drawWaveform(element, peaks, color, progress?.() ?? null, swells);
     };
-    const known = loaded.get(sampleId);
-    if (known) {
-      show(known);
-      return;
+    show();
+    if (progress) {
+      let frame = 0;
+      const next = () => {
+        show();
+        frame = requestAnimationFrame(next);
+      };
+      frame = requestAnimationFrame(next);
+      return () => {
+        cancelAnimationFrame(frame);
+      };
     }
+    // Otherwise the browser stretches the old picture, which looks blurry.
+    const resizing = new ResizeObserver(show);
+    resizing.observe(element);
+    return () => {
+      resizing.disconnect();
+    };
+  }, [peaks, color, progress]);
+
+  if (failed) return <span className="text-xs text-red-400">Can’t be read</span>;
+  return <canvas ref={canvas} className="block size-full" aria-hidden />;
+}
+
+function usePeaks(sampleId: number) {
+  const [found, setFound] = useState<{ id: number; peaks: Peaks | null } | null>(null);
+  const known = loaded.get(sampleId);
+
+  useEffect(() => {
+    if (loaded.has(sampleId)) return;
     let left = false;
     const timer = setTimeout(() => {
       fetchWaveform(sampleId)
-        .then((peaks) => {
+        .then((values) => {
+          const peaks = { values, loudest: Math.max(1, ...values) };
           loaded.set(sampleId, peaks);
-          if (!left) show(peaks);
+          if (!left) setFound({ id: sampleId, peaks });
         })
         .catch(() => {
-          if (!left) setFailed(true);
+          if (!left) setFound({ id: sampleId, peaks: null });
         });
     }, LOAD_DELAY_MS);
     return () => {
       left = true;
       clearTimeout(timer);
     };
-  }, [sampleId, color]);
+  }, [sampleId]);
 
-  if (failed) return <span className="text-xs text-red-400">Can’t be read</span>;
-  return <canvas ref={canvas} className="block size-full" aria-hidden />;
-}
-
-function draw(canvas: HTMLCanvasElement, peaks: Uint8Array, color: string) {
-  const scale = window.devicePixelRatio;
-  canvas.width = canvas.clientWidth * scale;
-  canvas.height = canvas.clientHeight * scale;
-  const context = canvas.getContext("2d");
-  if (!context) return;
-  context.fillStyle = color;
-  // Quiet sounds are drawn as tall as loud ones, so their shape is still visible.
-  const loudest = Math.max(1, ...peaks);
-  const barWidth = canvas.width / peaks.length;
-  peaks.forEach((peak, index) => {
-    const height = Math.max(scale, (peak / loudest) * canvas.height);
-    // Whole pixels, so that no gaps show between the bars.
-    const left = Math.floor(index * barWidth);
-    const right = Math.ceil((index + 1) * barWidth);
-    context.fillRect(left, (canvas.height - height) / 2, right - left, height);
-  });
+  const current = found?.id === sampleId ? found : null;
+  return { peaks: known ?? current?.peaks, failed: !known && current?.peaks === null };
 }

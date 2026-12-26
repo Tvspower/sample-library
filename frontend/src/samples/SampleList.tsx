@@ -447,7 +447,7 @@ export function SampleList({
               <Row
                 sample={sampleAt(row.index)}
                 selected={picked.size > 0 ? isPicked(row.index) : row.index === selected}
-                progress={row.index === selected ? player.progress : undefined}
+                progress={row.index === selected && player.playing ? player.progress : undefined}
                 onSelect={(position) => {
                   select(row.index, position);
                 }}

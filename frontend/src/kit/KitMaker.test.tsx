@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { KitPiece, Sample } from "../api/client";
 import { useProject } from "../project/useProject";
+import { stubLayout } from "../stubLayout";
 import { fakeAudio } from "./fakeAudio";
 import { KitMaker } from "./KitMaker";
 import type { Slot } from "./slots";
@@ -41,6 +42,7 @@ beforeEach(() => {
   played = [];
   answer = newKit;
   audio = fakeAudio();
+  stubLayout();
   localStorage.clear();
   onClose.mockClear();
   vi.stubGlobal("fetch", (path: string) => {

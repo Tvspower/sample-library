@@ -50,7 +50,7 @@ export function Settings({
   }, []);
 
   return (
-    <main className="min-w-0 flex-1 overflow-y-auto px-7 py-5.5">
+    <main className="motion-safe:animate-arrive min-w-0 flex-1 overflow-y-auto px-7 py-5.5">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">Settings</h2>
         <button onClick={onClose} className={BUTTON}>

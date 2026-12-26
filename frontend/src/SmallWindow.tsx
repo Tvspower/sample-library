@@ -50,21 +50,20 @@ export function SmallWindow() {
             change({ kind });
           }}
         />
-        {filtersOpen ? (
-          <>
-            <SmallFilters filters={filters} onChange={change} />
-            <h2 className="-mb-1.5 text-xs text-dim">My project</h2>
-            <ProjectSentence
-              small
-              project={filters.project}
-              onChange={changeProject}
-              fits={filters.fitsProject}
-              onFits={(fitsProject) => {
-                change({ fitsProject });
-              }}
-            />
-          </>
-        ) : (
+        <div hidden={!filtersOpen} className="flex flex-col gap-2.5 folds">
+          <SmallFilters filters={filters} onChange={change} />
+          <h2 className="-mb-1.5 text-xs text-dim">My project</h2>
+          <ProjectSentence
+            small
+            project={filters.project}
+            onChange={changeProject}
+            fits={filters.fitsProject}
+            onFits={(fitsProject) => {
+              change({ fitsProject });
+            }}
+          />
+        </div>
+        {!filtersOpen && (
           <FilterLabels filters={filters} onChange={change} onProject={changeProject} />
         )}
         {filters.similar && (
@@ -85,7 +84,7 @@ export function SmallWindow() {
         projectKey={filters.project.key}
         onFindSimilar={findSimilar}
         onSetBpm={() => {
-          // The field is only there while the filters are open.
+          // The field can only be used while the filters are open.
           flushSync(() => {
             setFiltersOpen(true);
           });

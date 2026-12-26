@@ -11,6 +11,7 @@ import type {
 } from "./api/client";
 import { App } from "./App";
 import { SmallWindow } from "./SmallWindow";
+import { stubLayout } from "./stubLayout";
 
 const openFolderWindow = vi.hoisted(() => vi.fn<() => Promise<string | null>>());
 interface DropEvent {
@@ -358,6 +359,7 @@ beforeEach(() => {
     Promise.resolve(respond(new URL(url, "http://127.0.0.1"), init)),
   );
   // jsdom has no layout, sound or canvas.
+  stubLayout();
   vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(480);
   vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(800);
   Element.prototype.scrollTo = vi.fn();
@@ -2224,7 +2226,7 @@ test("the small window's folded filters are shown as labels that take them away"
   click("Fits my project");
   expect(screen.queryByRole("group", { name: "Filters in use" })).toBeNull();
   click("Filters");
-  expect(screen.queryByLabelText("Project BPM")).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Project BPM" })).toBeNull();
   expect(labels()).toEqual([
     "Remove Favorites",
     "Remove Loops",
@@ -2447,7 +2449,7 @@ describe("the order of the list", () => {
   test("is folded away in the small window, with a label", async () => {
     render(<SmallWindow />);
     await screen.findByText("snare.wav");
-    expect(screen.queryByLabelText("Sort")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Sort" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "newest" } });

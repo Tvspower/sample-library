@@ -143,7 +143,7 @@ export function PlayerBar({
         <ClickableWaveform
           sampleId={sample.id}
           color={color}
-          progress={player.progress}
+          progress={player.playing ? player.progress : undefined}
           onPlayFrom={(position) => {
             player.play(sample, position);
           }}

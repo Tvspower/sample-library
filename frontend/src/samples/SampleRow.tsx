@@ -8,7 +8,7 @@ import { percent, timePosition } from "./timeScale";
 export interface RowProps {
   sample: Sample | undefined;
   selected: boolean;
-  /** Left out when another sound is playing. */
+  /** Left out while the sound does not play. */
   progress: (() => number) | undefined;
   /** Also plays the sound, from this position (0 to 1) or from its start. */
   onSelect: (position?: number) => void;
