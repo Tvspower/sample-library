@@ -22,7 +22,7 @@ import { FilterSentence } from "./samples/FilterSentence";
 import { KindList } from "./samples/KindList";
 import { NoMatches } from "./samples/NoMatches";
 import { PlacePicker } from "./samples/PlacePicker";
-import { SampleList } from "./samples/SampleList";
+import { type ListPlace, SampleList } from "./samples/SampleList";
 import { SimilarTo } from "./samples/SimilarTo";
 import { SearchBox } from "./samples/SearchBox";
 import { SortChoice } from "./samples/SortChoice";
@@ -83,6 +83,8 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
   const query = toQuery(settled);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [kitOpen, setKitOpen] = useState(false);
+  // Only set while the settings or the kit maker are open instead of the list.
+  const [listPlace, setListPlace] = useState<(ListPlace & { list: string }) | null>(null);
   const kit = useKit(filters.project.key);
   const [updateChecks, setUpdateChecks] = useState(0);
 
@@ -118,6 +120,7 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
     `${libraryVersion}/${soundsVersion}/${String(changes)}`,
   );
 
+  const listKey = `${libraryVersion}/${query}`;
   const missing = useMissingCount(`${libraryVersion}/${found}`);
   const collected = useCollections(libraryVersion);
   const { place } = filters;
@@ -318,7 +321,12 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
           </p>
         ) : (
           <SampleList
-            key={`${libraryVersion}/${query}`}
+            key={listKey}
+            // Another list, such as after picking a kind in the sidebar, starts at its top.
+            start={listPlace?.list === listKey ? listPlace : null}
+            onPlace={(place) => {
+              setListPlace(place && { ...place, list: listKey });
+            }}
             filters={query}
             projectBpm={projectBpm(filters.project)}
             projectKey={filters.project.key}

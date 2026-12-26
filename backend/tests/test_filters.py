@@ -237,6 +237,21 @@ def test_sorts_by_when_sounds_were_added(client: TestClient, library: sqlite3.Co
     assert found(client, "sort=newest") == ["a", "c", "b"]
 
 
+def test_sounds_without_a_category_come_last(
+    client: TestClient, library: sqlite3.Connection
+) -> None:
+    add_sound(library, "#1 bag", sample_type="loop")
+    add_sound(library, "b kick", category="Drums", sample_type="loop")
+    add_sound(library, "a not a kick", category="Drums", corrections={"category": None})
+    add_sound(library, "c corrected", corrections={"category": "FX"})
+
+    assert found(client, "") == ["b kick", "c corrected", "#1 bag", "a not a kick"]
+    assert found(client, "sample_type=loop") == ["b kick", "#1 bag"]
+    assert found(client, "untagged=true") == ["#1 bag", "a not a kick"]
+    # Pages fit together.
+    assert found_page(client, "limit=2&offset=1") == ["c corrected", "#1 bag"]
+
+
 def test_sorts_by_corrected_bpm_with_unknown_ones_last(
     client: TestClient, library: sqlite3.Connection
 ) -> None:

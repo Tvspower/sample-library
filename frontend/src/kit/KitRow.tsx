@@ -3,6 +3,7 @@ import { useRef } from "react";
 import type { Sample } from "../api/client";
 import { ClickableWaveform } from "../samples/ClickableWaveform";
 import { kindColor } from "../samples/kinds";
+import { shownName } from "../samples/shownName";
 import { formatDuration } from "../samples/timeScale";
 import type { Slot } from "./slots";
 import { useHitLight } from "./useHitLight";
@@ -88,8 +89,8 @@ export function KitRow({
             style={{ animationDelay: `${String(slideDelay)}ms` }}
           >
             <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold" title={sample.filepath ?? undefined}>
-                {sample.filename}
+              <p className="truncate font-semibold" title={sample.filepath ?? sample.filename}>
+                {shownName(sample.filename)}
               </p>
               <p className="truncate text-sm text-dim">
                 {formatDuration(sample.duration_ms)}

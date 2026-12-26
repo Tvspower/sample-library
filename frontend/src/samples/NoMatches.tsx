@@ -23,7 +23,7 @@ const EMPTY = {
   collections: "Nothing here yet. Select a sound and press Collect to add it.",
 };
 
-/** Says which filter to remove to see sounds again. */
+/** Says how to see sounds again: by searching for a description, or by removing a filter. */
 export function NoMatches({ filters, onChange }: Props) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
 
@@ -45,13 +45,30 @@ export function NoMatches({ filters, onChange }: Props) {
   }, [filters]);
 
   if (filtersInUse(filters).length === 0) {
-    return <p className="px-5 py-10 text-soft">{EMPTY[filters.place.view]}</p>;
+    const { place } = filters;
+    const noFolders = place.view === "folders" && place.path === null;
+    return (
+      <p className="px-5 py-10 text-soft">
+        {noFolders ? "No folders yet. Add one in Settings to browse it here." : EMPTY[place.view]}
+      </p>
+    );
   }
+  const words = filters.search.trim();
   return (
     <div className="px-5 py-10">
       <h2 className="text-xl font-bold">No sound matches all of this</h2>
+      {words && filters.description === null && (
+        <button
+          onClick={() => {
+            onChange({ ...filters, description: words });
+          }}
+          className="mt-4 rounded-xl bg-ink px-4 py-2 text-left text-window"
+        >
+          <span className="font-semibold">Search by description</span> or press Enter
+        </button>
+      )}
       {suggestions.some(({ count }) => count > 0) && (
-        <p className="mt-1 text-soft">Take one filter away to see more.</p>
+        <p className="mt-4 text-soft">Take one filter away to see more.</p>
       )}
       <ul className="mt-4 flex flex-col items-start gap-2">
         {suggestions

@@ -1,3 +1,5 @@
+import { shownName } from "./shownName";
+
 interface Props {
   filename: string;
   onLeave: () => void;
@@ -8,7 +10,7 @@ export function SimilarTo({ filename, onLeave }: Props) {
   return (
     <p className="flex items-center gap-2 text-soft">
       <span className="min-w-0 truncate">
-        Sounds like <strong className="text-ink">{filename}</strong>
+        Sounds like <strong className="text-ink">{shownName(filename)}</strong>
       </span>
       <button
         onClick={onLeave}

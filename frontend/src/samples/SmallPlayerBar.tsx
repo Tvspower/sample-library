@@ -4,6 +4,7 @@ import { ClickableWaveform } from "./ClickableWaveform";
 import { DragButton } from "./DragButton";
 import { kindColor } from "./kinds";
 import { PlayButton } from "./PlayButton";
+import { shownName } from "./shownName";
 import type { Player } from "./usePlayer";
 
 interface Props {
@@ -64,7 +65,7 @@ export function SmallPlayerBar({
       <div className="flex items-center gap-3">
         {!sample.is_missing && <PlayButton sample={sample} player={player} className="size-11" />}
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-semibold">{sample.filename}</h2>
+          <h2 className="truncate font-semibold">{shownName(sample.filename)}</h2>
           <div className="mt-0.5 flex items-center gap-2 text-xs">
             {!sample.is_missing && (
               <>

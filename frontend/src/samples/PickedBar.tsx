@@ -1,9 +1,12 @@
 import { isTauri } from "@tauri-apps/api/core";
 import type { Sample } from "../api/client";
+import { shownName } from "./shownName";
 
 interface Props {
   samples: Sample[];
   small: boolean;
+  /** Some would be changed to fit the project if they were dragged alone. */
+  ownTempo: boolean;
   onDrag: () => void;
   onFavorite: (favorite: boolean) => void;
   /** Opens or closes the tags or the collections. */
@@ -17,7 +20,15 @@ const ACTION = "h-8 rounded-lg bg-raised px-3 whitespace-nowrap text-ink hover:b
 const NAMES_SHOWN = 20;
 
 /** The sounds that are selected together, at the bottom of the window. */
-export function PickedBar({ samples, small, onDrag, onFavorite, onPanel, onClear }: Props) {
+export function PickedBar({
+  samples,
+  small,
+  ownTempo,
+  onDrag,
+  onFavorite,
+  onPanel,
+  onClear,
+}: Props) {
   const onDisk = samples.filter((sample) => !sample.is_missing);
   const areFavorites = samples.every((sample) => sample.is_favorite);
   return (
@@ -29,10 +40,19 @@ export function PickedBar({ samples, small, onDrag, onFavorite, onPanel, onClear
         <h2 className={`font-bold text-ink ${small ? "text-base" : "text-xl"}`}>
           {countOf(samples)} selected
         </h2>
+        {/* On the line of the names, so that the bar does not grow and cover the last rows. */}
         <p className="truncate">
+          {ownTempo && (
+            <span className="text-ink">
+              {small
+                ? "Loops keep their own BPM"
+                : "Loops dragged together keep their own BPM and key"}
+              {" · "}
+            </span>
+          )}
           {samples
             .slice(0, NAMES_SHOWN)
-            .map(({ filename }) => filename)
+            .map(({ filename }) => shownName(filename))
             .join(", ")}
         </p>
         <div className="mt-1.5 flex gap-1.5">

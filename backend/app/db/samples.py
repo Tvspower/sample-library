@@ -36,7 +36,8 @@ def search_samples(
     """Return how many sounds match and one page of them.
 
     Without a sort, they are in order of name, or of when they were last dragged if only those are
-    shown. Each seed gives another random order.
+    shown. By name, sounds without a category come last, except in a folder, where files that
+    belong together stay together. Each seed gives another random order.
     """
     condition, values = matching(filters)
     # Walking the name index saves sorting, but looking up each sound's analysis in that order is
@@ -65,8 +66,27 @@ def search_samples(
     ).fetchall()
     if sort == "random":
         matches = _shuffle(matches, seed)
+    elif by_name and not (filters.category or filters.sub_category or filters.untagged):
+        matches = _untagged_last(connection, matches)
     page = [sample_id for (sample_id,) in matches[offset : offset + limit]]
     return len(matches), read_samples(connection, page)
+
+
+def _untagged_last(connection: sqlite3.Connection, rows: list[tuple[int]]) -> list[tuple[int]]:
+    """Move sounds without a category to the end, and keep the order apart from that."""
+    # Sorting by this in SQL would mean that the name index no longer saves the sorting. Looking up
+    # the corrections apart from the analysis takes half as long as CATEGORY does.
+    cursor = connection.cursor()
+    cursor.row_factory = None
+    untagged = set(cursor.execute(f"SELECT samples.id FROM {SOUNDS} WHERE category IS NULL"))  # noqa: S608
+    for sample_id, category in cursor.execute(
+        "SELECT sample_id, value FROM user_overrides WHERE field = 'category'"
+    ):
+        if category is None:
+            untagged.add((sample_id,))
+        else:
+            untagged.discard((sample_id,))
+    return sorted(rows, key=untagged.__contains__)
 
 
 def _shuffle(rows: list[tuple[int]], seed: int) -> list[tuple[int]]:
