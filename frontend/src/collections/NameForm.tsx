@@ -7,10 +7,12 @@ interface Props {
   button: string;
   /** Throws when the name cannot be used. */
   onSave: (name: string) => Promise<void>;
+  /** Left out where the form is always there. Otherwise it takes the cursor when it opens. */
+  onCancel?: () => void;
 }
 
 /** Asks for the name of a collection. */
-export function NameForm({ label, name: first = "", button, onSave }: Props) {
+export function NameForm({ label, name: first = "", button, onSave, onCancel }: Props) {
   const [name, setName] = useState(first);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +40,7 @@ export function NameForm({ label, name: first = "", button, onSave }: Props) {
       <div className="flex gap-2">
         <input
           aria-label={label}
+          autoFocus={onCancel !== undefined}
           placeholder={label}
           maxLength={100}
           value={name}
@@ -48,10 +51,21 @@ export function NameForm({ label, name: first = "", button, onSave }: Props) {
         />
         <button
           disabled={saving || !name.trim()}
-          className="h-9 rounded-lg bg-raised px-3 font-semibold text-ink hover:bg-selected disabled:opacity-50"
+          className={`h-9 rounded-lg px-3 font-semibold disabled:opacity-50 ${
+            onCancel ? "bg-ink text-window" : "bg-raised text-ink hover:bg-selected"
+          }`}
         >
           {button}
         </button>
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="h-9 rounded-lg bg-raised px-3 hover:bg-selected"
+          >
+            Cancel
+          </button>
+        )}
       </div>
       {error && <p role="alert">{error}</p>}
     </form>

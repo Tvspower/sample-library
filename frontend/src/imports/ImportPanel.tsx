@@ -1,3 +1,4 @@
+import { Glide } from "../Glide";
 import { useState } from "react";
 import { type Import, removeImport, startImport, stopImport } from "../api/client";
 import { nameOf } from "../folders/paths";
@@ -71,16 +72,18 @@ export function ImportPanel({ imports, running, problem, onRun }: Props) {
                 </>
               )}
             </div>
-            {asking === item.id && !running && (
-              <RemoveFolder
-                item={item}
-                removing={removing}
-                onRemove={() => void remove(item.id)}
-                onKeep={() => {
-                  setAsking(null);
-                }}
-              />
-            )}
+            <Glide as="fold">
+              {asking === item.id && !running && (
+                <RemoveFolder
+                  item={item}
+                  removing={removing}
+                  onRemove={() => void remove(item.id)}
+                  onKeep={() => {
+                    setAsking(null);
+                  }}
+                />
+              )}
+            </Glide>
           </li>
         ))}
       </ul>

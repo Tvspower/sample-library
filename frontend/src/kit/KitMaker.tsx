@@ -145,7 +145,7 @@ export function KitMaker({ kit, project, onProject, onClose }: Props) {
   const isShown = ({ id }: Sample) => parts.some(({ sample }) => sample.id === id);
   const shownNotice = notice?.about.every(isShown) ? notice.text : null;
   return (
-    <main className="motion-safe:animate-arrive flex min-w-0 flex-1 flex-col">
+    <main className="flex min-w-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-7 py-5.5">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-bold">Kit maker</h2>

@@ -46,9 +46,11 @@ export function Switch({ label, on, onChange }: SwitchProps) {
       onClick={() => {
         onChange(!on);
       }}
-      className={`flex h-6 w-11 rounded-full p-1 ${on ? "justify-end bg-ink" : "bg-raised"}`}
+      className={`flex h-6 w-11 rounded-full p-1 ${on ? "bg-ink" : "bg-raised"}`}
     >
-      <span className={`size-4 rounded-full ${on ? "bg-window" : "bg-dim"}`} />
+      <span
+        className={`size-4 rounded-full motion-safe:transition ${on ? "translate-x-5 bg-window" : "bg-dim"}`}
+      />
     </button>
   );
 }

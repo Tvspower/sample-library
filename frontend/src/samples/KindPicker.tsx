@@ -1,3 +1,4 @@
+import { Glide } from "../Glide";
 import { Shape } from "./KindList";
 import { KINDS, type PickedKind } from "./kinds";
 
@@ -32,28 +33,30 @@ export function KindPicker({ picked, onPick }: Props) {
           );
         })}
       </div>
-      {picked && (
-        <div className="flex flex-wrap gap-1.5">
-          {picked.kind.parts.map((part) => {
-            const chosen = picked.part === part;
-            return (
-              <button
-                key={part}
-                aria-pressed={chosen}
-                onClick={() => {
-                  onPick({ kind: picked.kind, part: chosen ? null : part });
-                }}
-                className={`h-7 rounded-full px-2.5 text-sm ${
-                  chosen ? "font-semibold text-window" : "bg-raised text-soft hover:bg-selected"
-                }`}
-                style={{ backgroundColor: chosen ? picked.kind.color : undefined }}
-              >
-                {part}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <Glide as="fold" gap={2.5}>
+        {picked && (
+          <div className="flex flex-wrap gap-1.5">
+            {picked.kind.parts.map((part) => {
+              const chosen = picked.part === part;
+              return (
+                <button
+                  key={part}
+                  aria-pressed={chosen}
+                  onClick={() => {
+                    onPick({ kind: picked.kind, part: chosen ? null : part });
+                  }}
+                  className={`h-7 rounded-full px-2.5 text-sm ${
+                    chosen ? "font-semibold text-window" : "bg-raised text-soft hover:bg-selected"
+                  }`}
+                  style={{ backgroundColor: chosen ? picked.kind.color : undefined }}
+                >
+                  {part}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </Glide>
     </nav>
   );
 }

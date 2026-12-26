@@ -15,6 +15,9 @@
   --color-dim: #b9aec9;
   --animate-level: level 1s ease-in-out infinite;
   --animate-arrive: arrive 150ms ease-out;
+  --animate-leave: leave 130ms ease-in forwards;
+  --animate-appear: appear 130ms ease-out;
+  --animate-fold: fold 150ms ease-out forwards;
   --animate-slide: slide 200ms ease-out backwards;
   --animate-unfold: unfold 150ms ease-out;
 }
@@ -37,6 +40,25 @@
   }
 }
 
+@keyframes leave {
+  to {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes disappear {
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes slide {
   from {
     opacity: 0;
@@ -47,7 +69,7 @@
 @keyframes unfold {
   from {
     height: 0;
-    padding-block: 0;
+    margin-top: calc(var(--gap) * -1);
     opacity: 0;
   }
 
@@ -56,6 +78,70 @@
   to {
     min-height: 0;
     overflow: clip;
+  }
+}
+
+@keyframes fold {
+  to {
+    height: 0;
+    margin-top: calc(var(--gap) * -1);
+    opacity: 0;
+  }
+
+  from,
+  to {
+    min-height: 0;
+    overflow: clip;
+  }
+}
+
+/* Fades from the old picture to the new one. See smoothly.ts. */
+:root {
+  view-transition-name: none;
+}
+
+:root[data-changing="page"] main {
+  view-transition-name: page;
+}
+
+:root[data-changing="sounds"] [data-part="sounds"] {
+  view-transition-name: sounds;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*) {
+  animation: none;
+}
+
+::view-transition-old(*) {
+  animation: disappear 130ms ease-out forwards;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(sounds) {
+  animation: appear 130ms ease-out;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(page) {
+  animation: arrive 150ms ease-out;
+  mix-blend-mode: normal;
+}
+
+[data-part="sounds"] {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  transition: opacity 150ms;
+
+  /* Most lists are there much sooner. */
+  &[data-loading] {
+    opacity: 0.5;
+    transition-delay: 200ms;
   }
 }
 
@@ -101,6 +187,41 @@
 
   progress:indeterminate {
     animation: var(--animate-pulse);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    button {
+      transition:
+        background-color 100ms,
+        color 100ms;
+    }
+
+    dialog,
+    dialog::backdrop {
+      opacity: 0;
+      transition: 150ms allow-discrete;
+      transition-property: opacity, overlay, display;
+    }
+
+    dialog[open],
+    dialog[open]::backdrop {
+      opacity: 1;
+
+      @starting-style {
+        opacity: 0;
+      }
+    }
+
+    details::details-content {
+      height: 0;
+      overflow: clip;
+      transition: 150ms allow-discrete;
+      transition-property: height, content-visibility;
+    }
+
+    details[open]::details-content {
+      height: auto;
+    }
   }
 
   :root {

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import type { FirstPage } from "./useNextList";
 import { errorMessage, fetchSamples, type Sample, type SamplePage } from "../api/client";
 
-const PAGE_SIZE = 100;
+export const PAGE_SIZE = 100;
 
 interface Place {
   /** The places in the list that must be found again after new sounds came in. */
@@ -14,14 +15,22 @@ interface Place {
  * Loads the sounds that pass the filters, one page at a time as the list scrolls.
  * A new version loads them again, and the old ones stay in place until then.
  */
-export function useSamplePages(filters: string, version: number | string, place: Place) {
-  const [total, setTotal] = useState<number | null>(null);
-  const [notCompared, setNotCompared] = useState(0);
+export function useSamplePages(
+  filters: string,
+  version: number | string,
+  first: FirstPage | null,
+  place: Place,
+) {
+  const [total, setTotal] = useState(first?.page.total ?? null);
+  const [notCompared, setNotCompared] = useState(first?.page.not_analyzed ?? 0);
   const [error, setError] = useState<string | null>(null);
-  const [pages, setPages] = useState<ReadonlyMap<number, Sample[]>>(new Map());
+  const [pages, setPages] = useState<ReadonlyMap<number, Sample[]>>(
+    () => new Map(first ? [[0, first.page.items]] : []),
+  );
+  const [hasFirst] = useState(first !== null);
   const requested = useRef(new Set<number>());
   const lifetime = useRef<AbortController | null>(null);
-  const loadedVersion = useRef(version);
+  const loadedVersion = useRef(first?.version ?? version);
   // How often the pages were replaced. The visible ones are then asked for again.
   const [refreshes, setRefreshes] = useState(0);
 
@@ -50,12 +59,13 @@ export function useSamplePages(filters: string, version: number | string, place:
   useEffect(() => {
     const requestedPages = requested.current;
     lifetime.current = new AbortController();
-    loadPage(0);
+    if (hasFirst) requestedPages.add(0);
+    else loadPage(0);
     return () => {
       lifetime.current?.abort();
       requestedPages.clear();
     };
-  }, [loadPage]);
+  }, [loadPage, hasFirst]);
 
   const sampleAt = (index: number): Sample | undefined =>
     pages.get(Math.floor(index / PAGE_SIZE))?.[index % PAGE_SIZE];
