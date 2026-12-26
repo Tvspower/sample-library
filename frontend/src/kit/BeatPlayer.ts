@@ -1,7 +1,7 @@
 import { errorMessage, fetchAudio, type Sample } from "../api/client";
 import { evenVolume } from "../samples/usePlayer";
-import { type Beat, type Part, renderBeat } from "./beat";
-import type { FilledPiece } from "./slots";
+import { type Beat, beatsSinceHit, type Part, renderBeat } from "./beat";
+import type { FilledPiece, Slot } from "./slots";
 
 /** Repeats a kit as a simple beat. Closing it frees its memory. */
 export class BeatPlayer {
@@ -11,6 +11,7 @@ export class BeatPlayer {
   private decoded = new Map<number, AudioBuffer>();
   private source: AudioBufferSourceNode | null = null;
   private startedAt = 0;
+  private bpm = 0;
   private requests = 0;
 
   constructor() {
@@ -29,11 +30,23 @@ export class BeatPlayer {
     try {
       const parts = await this.decode(pieces);
       const beat = await renderBeat(parts, bpm, this.context.sampleRate);
-      if (request === this.requests) this.repeat(beat);
+      if (request === this.requests) {
+        this.repeat(beat);
+        this.bpm = bpm;
+      }
     } catch (error: unknown) {
       // Something else was asked for in the meantime, or the player was closed.
       if (request === this.requests) throw error;
     }
+  }
+
+  /** How long ago a piece was heard, in seconds, or null if it was not yet. */
+  sinceHit(slot: Slot): number | null {
+    if (!this.source) return null;
+    // Bluetooth headphones are heard much later than the sound is sent.
+    const heard = this.context.currentTime - this.context.outputLatency - this.startedAt;
+    const beats = beatsSinceHit(slot, (heard * this.bpm) / 60);
+    return beats === null ? null : (beats * 60) / this.bpm;
   }
 
   close() {

@@ -15,6 +15,7 @@
   --color-dim: #b9aec9;
   --animate-level: level 1s ease-in-out infinite;
   --animate-arrive: arrive 150ms ease-out;
+  --animate-slide: slide 200ms ease-out backwards;
   --animate-unfold: unfold 150ms ease-out;
 }
 
@@ -33,6 +34,13 @@
   from {
     opacity: 0;
     translate: 0 0.75rem;
+  }
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    translate: 2.25rem 0;
   }
 }
 

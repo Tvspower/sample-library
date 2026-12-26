@@ -13,6 +13,7 @@ import { useBeat } from "./useBeat";
 import type { KitState } from "./useKit";
 
 const USUAL_BPM = 120;
+const BETWEEN_SLIDES_MS = 50;
 const BUTTON =
   "h-9 rounded-lg bg-raised px-3 whitespace-nowrap hover:bg-selected disabled:opacity-50";
 
@@ -37,6 +38,8 @@ export function KitMaker({ kit, project, onProject, onClose }: Props) {
   const player = usePlayer(null, "");
   const [lastPlayed, setLastPlayed] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Whether the whole kit was new, and not one swapped sound. */
+  const [allNew, setAllNew] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const playOne = (sample: Sample, position = 0) => {
@@ -142,7 +145,7 @@ export function KitMaker({ kit, project, onProject, onClose }: Props) {
   const isShown = ({ id }: Sample) => parts.some(({ sample }) => sample.id === id);
   const shownNotice = notice?.about.every(isShown) ? notice.text : null;
   return (
-    <main className="flex min-w-0 flex-1 flex-col">
+    <main className="motion-safe:animate-arrive flex min-w-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-7 py-5.5">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-bold">Kit maker</h2>
@@ -185,13 +188,15 @@ export function KitMaker({ kit, project, onProject, onClose }: Props) {
           </p>
         )}
         <ul className="flex flex-col gap-2">
-          {pieces?.map(({ slot, sample }) => (
+          {pieces?.map(({ slot, sample }, index) => (
             <KitRow
               key={slot}
               slot={slot}
               sample={sample}
               kept={sample !== null && kept.includes(sample.id)}
-              progress={sample?.id === lastPlayed ? player.progress : undefined}
+              progress={player.playing && sample?.id === lastPlayed ? player.progress : undefined}
+              sinceHit={beat.playing ? () => beat.sinceHit(slot) : undefined}
+              slideDelay={allNew ? index * BETWEEN_SLIDES_MS : 0}
               onPlay={(position) => {
                 if (sample) playOne(sample, position);
               }}
@@ -202,6 +207,7 @@ export function KitMaker({ kit, project, onProject, onClose }: Props) {
                 if (sample) kit.toggleKept(sample.id);
               }}
               onSwap={() => {
+                setAllNew(false);
                 void kit.swap(slot).then((swapped) => {
                   // During the beat, the new sound joins in.
                   if (swapped && !beat.playing) playOne(swapped);
@@ -230,6 +236,7 @@ export function KitMaker({ kit, project, onProject, onClose }: Props) {
           disabled={parts.length > 0 && parts.every(({ sample }) => kept.includes(sample.id))}
           onClick={() => {
             player.stop();
+            setAllNew(true);
             void kit.renew();
           }}
           className={`${BUTTON} h-11 px-5 font-semibold`}

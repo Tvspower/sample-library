@@ -71,6 +71,13 @@ function loudestPoint(audio: AudioBuffer): number {
   return loudest;
 }
 
+/** How many beats ago a piece was hit, or null before its first hit. */
+export function beatsSinceHit(slot: Slot, beats: number): number | null {
+  if (beats < Math.min(...HITS[slot])) return null;
+  const inBar = beats % BEATS_IN_BAR;
+  return Math.min(...HITS[slot].map((hit) => (inBar - hit + BEATS_IN_BAR) % BEATS_IN_BAR));
+}
+
 /** Where the sound begins, in seconds. */
 function startOf(audio: AudioBuffer): number {
   const limit = loudestPoint(audio) * START_LEVEL;

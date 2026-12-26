@@ -10,8 +10,8 @@ const loaded = new Map<number, Peaks>();
 interface Props {
   sampleId: number;
   color: string;
-  /** Left out while the sound does not play. */
-  progress?: (() => number) | undefined;
+  /** From 0 to 1. Left out or null while the sound does not play. */
+  progress?: (() => number | null) | undefined;
 }
 
 export function Waveform({ sampleId, color, progress }: Props) {

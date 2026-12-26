@@ -4,7 +4,7 @@ import { useOneSound } from "../samples/useOneSound";
 import { usePlayback } from "../samples/usePlayback";
 import { useWhenHidden } from "../useWhenHidden";
 import { BeatPlayer } from "./BeatPlayer";
-import type { FilledPiece } from "./slots";
+import type { FilledPiece, Slot } from "./slots";
 
 /** Plays a kit as a beat, which goes on while pieces or the tempo change. */
 export function useBeat(pieces: FilledPiece[], bpm: number) {
@@ -47,5 +47,11 @@ export function useBeat(pieces: FilledPiece[], bpm: number) {
     if (player) play(player);
   }, [player, ids, bpm]);
 
-  return { playing: player !== null, start, stop, error };
+  return {
+    playing: player !== null,
+    start,
+    stop,
+    error,
+    sinceHit: (slot: Slot) => player?.sinceHit(slot) ?? null,
+  };
 }

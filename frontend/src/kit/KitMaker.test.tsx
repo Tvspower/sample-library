@@ -165,6 +165,40 @@ test("Space plays the beat, which goes on with other pieces, and stopping frees 
   expect(audio.open).toBe(0);
 });
 
+test("a row lights up when the beat hits it, unless Windows shows less motion", async () => {
+  render(<Page />);
+  await screen.findByText("Kick 10.wav");
+  const light = (slot: Slot) =>
+    Number(
+      screen.getByLabelText(slot).querySelector<HTMLElement>("[style*=opacity]")?.style.opacity,
+    );
+  const play = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Play the kit" }));
+  };
+
+  play();
+  // At 120 BPM, the first snare is hit after half a second.
+  await waitFor(() => {
+    expect(light("Kick")).toBeCloseTo(0.3);
+  });
+  expect(light("Snare")).toBe(0);
+  audio.time = 0.5;
+  await waitFor(() => {
+    expect(light("Snare")).toBeCloseTo(0.3);
+  });
+  expect(light("Kick")).toBeLessThan(0.05);
+
+  fireEvent.click(screen.getByRole("button", { name: "Stop the kit" }));
+  expect(light("Snare")).toBe(0);
+
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  play();
+  await waitFor(() => {
+    expect(audio.playing).toBe(1);
+  });
+  expect(light("Kick")).toBe(0);
+});
+
 test("playing one piece stops the beat, and leaving does too", async () => {
   const { unmount } = render(<Page />);
   fireEvent.mouseDown(await screen.findByText("Kick 10.wav"));

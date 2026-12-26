@@ -19,10 +19,13 @@ export function fakeBuffer(values: number[], sampleRate = 100): AudioBuffer {
 /** Stands in for the browser's audio, which jsdom does not have. */
 export function fakeAudio(rendered = fakeBuffer([0.5])) {
   const starts: Start[] = [];
-  const log = { starts, open: 0, playing: 0, volume: 0 };
+  const log = { starts, open: 0, playing: 0, volume: 0, time: 0 };
 
   class Context {
-    currentTime = 0;
+    outputLatency = 0;
+    get currentTime() {
+      return log.time;
+    }
     sampleRate = 100;
     constructor() {
       log.open++;

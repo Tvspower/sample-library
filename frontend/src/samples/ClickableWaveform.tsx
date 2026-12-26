@@ -4,7 +4,7 @@ interface Props {
   sampleId: number;
   color: string;
   /** Left out while the sound does not play. */
-  progress?: (() => number) | undefined;
+  progress?: (() => number | null) | undefined;
   /** Called with the clicked place, from 0 (the start of the sound) to 1. */
   onPlayFrom: (position: number) => void;
 }

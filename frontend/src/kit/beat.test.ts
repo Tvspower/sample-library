@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { renderBeat } from "./beat";
+import { beatsSinceHit, renderBeat } from "./beat";
 import { fakeAudio, fakeBuffer } from "./fakeAudio";
 
 afterEach(() => {
@@ -38,4 +38,11 @@ test("a beat that is too loud is turned down, and a silent sound is no problem",
   );
 
   expect([...audio.getChannelData(0)]).toEqual([0.25, -1, 0.5]);
+});
+
+test("the last hit of a piece may be from the bar before, but not from before the start", () => {
+  expect(beatsSinceHit("Snare", 0.5)).toBeNull();
+  expect(beatsSinceHit("Snare", 1.25)).toBe(0.25);
+  expect(beatsSinceHit("Snare", 4.5)).toBe(1.5);
+  expect(beatsSinceHit("Kick", 2.75)).toBe(0.25);
 });
