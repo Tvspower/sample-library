@@ -25,8 +25,9 @@ from app.search.filters import (
     SUB_CATEGORY,
     related_keys,
 )
-from app.search.similar import VECTOR_LENGTH
+from app.search.similar import VECTOR_LENGTH, unit_vector
 from app.search.words import JOINED
+from app.settings import shared_originals_dir
 
 Slot = Literal["Kick", "Snare", "Hi-Hat", "Bass"]
 SLOTS: tuple[Slot, ...] = get_args(Slot)
@@ -84,6 +85,8 @@ def pick_kit(
     candidates: dict[Slot, list[Candidate]] = {}
     characters: dict[Slot, Scores] = {}
     roots = [row["folder"] for row in connection.execute("SELECT folder FROM imports")]
+    # Downloaded sounds share one folder, which says nothing about them.
+    roots.append(str(shared_originals_dir()))
     pack_mates = _pack_mates(connection, keep, roots)
     for slot, ids in _sounds_by_slot(connection, set(skip)).items():
         pool = _part_of(ids, pack_mates, rng)
@@ -149,13 +152,10 @@ def _slot_of(category: str | None, sub_category: str | None) -> Slot | None:
 def _slots_of(connection: sqlite3.Connection, sample_ids: Sequence[int]) -> dict[Slot, int]:
     slots: dict[Slot, int] = {}
     for row in connection.execute(
-        f"SELECT samples.id, {CATEGORY} AS category, {SUB_CATEGORY} AS sub_category,"  # noqa: S608
-        f" {IS_SHARED} AND NOT {IS_HERE} AS is_online"
+        f"SELECT samples.id, {CATEGORY} AS category, {SUB_CATEGORY} AS sub_category"  # noqa: S608
         f" FROM {SOUNDS} WHERE samples.id IN ({_marks(sample_ids)})",
         sample_ids,
     ):
-        if row["is_online"]:
-            raise NotForKitsError("Drag this sound into your project once, to download it first.")
         slot = _slot_of(row["category"], row["sub_category"])
         if slot is None:
             raise NotForKitsError("A kit is made of a kick, a snare or clap, a hi-hat and a bass.")
@@ -168,16 +168,15 @@ def _slots_of(connection: sqlite3.Connection, sample_ids: Sequence[int]) -> dict
 
 
 def _sounds_by_slot(connection: sqlite3.Connection, skip: set[int]) -> dict[Slot, list[int]]:
-    """Every sound that could be used, except for loops and missing files."""
+    """Every sound that could be used, also if it is only online. Not loops and missing files."""
     found: dict[Slot, list[int]] = {slot: [] for slot in SLOTS}
     cursor = connection.cursor()
     cursor.row_factory = None  # Plain tuples, because named rows add up over a whole library.
     for sample_id, category, sub_category in cursor.execute(
         f"""
         SELECT samples.id, {CATEGORY} AS kind, {SUB_CATEGORY} FROM {SOUNDS}
-        WHERE kind IN ('Drums', 'Bass') AND {SAMPLE_TYPE} <> 'loop' AND EXISTS (
-            SELECT 1 FROM sample_locations WHERE sample_id = samples.id AND NOT is_missing
-        )
+        WHERE kind IN ('Drums', 'Bass') AND {SAMPLE_TYPE} <> 'loop'
+            AND ({IS_HERE} OR {IS_SHARED})
         """  # noqa: S608
     ):
         if slot := _slot_of(category, sub_category):
@@ -261,7 +260,9 @@ def _read_candidates(
             own_score += FITS_KEY if row["key"] in fitting_keys else -FITS_KEY
         text = f"{row['filename'].rpartition('.')[0]} {row['tags'] or ''}"
         words = set(WORD.findall(JOINED.sub(" ", text).lower())) - KIND_WORDS
-        found[row["id"]] = Candidate(row["id"], _folders(row["filepath"], roots), words, own_score)
+        # A sound that is only online has no path.
+        folders = _folders(row["filepath"] or "", roots)
+        found[row["id"]] = Candidate(row["id"], folders, words, own_score)
     return [found[sample_id] for sample_id in sample_ids]
 
 
@@ -281,7 +282,7 @@ def _characters(connection: sqlite3.Connection, sample_ids: list[int]) -> Scores
     ).fetchall()
     if len(rows) < FEWEST_FOR_CHARACTER:
         return characters
-    vectors = np.stack([np.frombuffer(row["vector"], dtype="<f4") for row in rows])
+    vectors = np.stack([unit_vector(row["vector"]) for row in rows])
     apart = vectors - vectors.mean(axis=0)
     lengths = np.linalg.norm(apart, axis=1, keepdims=True)
     position = {sample_id: index for index, sample_id in enumerate(sample_ids)}

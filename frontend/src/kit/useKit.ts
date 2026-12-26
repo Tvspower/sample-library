@@ -56,6 +56,16 @@ export function useKit(projectKey: string) {
     goBack: () => {
       setKits((before) => before.slice(0, -1));
     },
+    /** Shows what changed about a sound, also after going back. */
+    update: (changed: Sample) => {
+      setKits((before) =>
+        before.map((kit) =>
+          kit.map((piece) =>
+            piece.sample?.id === changed.id ? { ...piece, sample: changed } : piece,
+          ),
+        ),
+      );
+    },
     toggleKept: (id: number) => {
       setKept((before) =>
         before.includes(id) ? before.filter((other) => other !== id) : [...before, id],

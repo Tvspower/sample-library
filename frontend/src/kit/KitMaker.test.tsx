@@ -15,13 +15,19 @@ const SLOTS: Slot[] = ["Kick", "Snare", "Hi-Hat", "Bass"];
 const onClose = vi.fn();
 let requests: URL[];
 let empty: Slot[];
+let online: Slot[];
+/** The addresses of the audio and originals that were asked for. */
+let downloads: string[];
 let answer: (url: URL) => Response;
+let original: (url: URL) => Response;
 let audio: ReturnType<typeof fakeAudio>;
 let played: string[];
 
 function piece(slot: Slot, id: number): KitPiece {
   const filename = `${slot} ${String(id)}.wav`;
-  const sample = { id, filename, filepath: `D:\\${filename}`, duration_ms: 300 } as Sample;
+  const is_online = online.includes(slot);
+  const filepath = is_online ? null : `D:\\${filename}`;
+  const sample = { id, filename, filepath, is_online, duration_ms: 300 } as Sample;
   return { slot, sample: empty.includes(slot) ? null : sample };
 }
 
@@ -38,8 +44,15 @@ function newKit(url: URL): Response {
 beforeEach(() => {
   requests = [];
   empty = [];
+  online = [];
+  downloads = [];
   played = [];
   answer = newKit;
+  original = (url) => {
+    const id = Number(url.pathname.split("/")[3]);
+    const filename = `${SLOTS[id % 10] ?? ""} ${String(id)}.wav`;
+    return Response.json({ id, filename, filepath: `M:\\${filename}`, is_online: false });
+  };
   audio = fakeAudio();
   localStorage.clear();
   onClose.mockClear();
@@ -53,6 +66,8 @@ beforeEach(() => {
       played.push(url.pathname);
       return Promise.resolve(new Response(null, { status: 204 }));
     }
+    downloads.push(url.pathname);
+    if (url.pathname.endsWith("/original")) return Promise.resolve(original(url));
     return Promise.resolve(new Response(new Uint8Array(4)));
   });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
@@ -177,6 +192,85 @@ test("a sound that starts in the small window stops the beat", async () => {
   smallWindow.close();
 });
 
+function catchDrags() {
+  const drags: string[][] = [];
+  vi.stubGlobal("isTauri", true);
+  vi.stubGlobal("__TAURI_INTERNALS__", {
+    invoke: (_: string, { item }: { item: string[] }) => {
+      drags.push(item);
+      return Promise.resolve();
+    },
+    transformCallback: () => 1,
+  });
+  return drags;
+}
+
+test("a kit with online sounds is loaded ahead, and downloaded when it is dragged", async () => {
+  const drags = catchDrags();
+  online = ["Snare", "Bass"];
+  empty = ["Hi-Hat"];
+  render(<Page />);
+
+  const handle = await screen.findByText("Drag the whole kit");
+  await waitFor(() => {
+    expect(downloads.filter((path) => path.endsWith("/audio"))).toEqual([
+      "/api/samples/11/audio",
+      "/api/samples/13/audio",
+    ]);
+  });
+  fireEvent.dragStart(handle);
+  await screen.findByText("Downloading your kit…");
+  await waitFor(() => {
+    expect(drags).toEqual([["D:\\Kick 10.wav", "M:\\Snare 11.wav", "M:\\Bass 13.wav"]]);
+  });
+  expect(screen.queryByRole("status")).toBeNull();
+
+  // Nothing is left to download, also not for a kit that has the same sounds.
+  const before = downloads.filter((path) => path.endsWith("/original")).length;
+  fireEvent.dragStart(handle);
+  expect(drags).toHaveLength(2);
+  expect(downloads.filter((path) => path.endsWith("/original"))).toHaveLength(before);
+});
+
+test("a kit that arrives after the button is up has to be dragged again", async () => {
+  const drags = catchDrags();
+  online = ["Kick"];
+  render(<Page />);
+
+  fireEvent.dragStart(await screen.findByText("Drag the whole kit"));
+  fireEvent.mouseUp(document.body);
+  await screen.findByText("Your kit is ready. Drag it again.");
+  expect(drags).toEqual([]);
+
+  // This is about the other kit.
+  press("Kick", "Swap");
+  await screen.findByText("Kick 20.wav");
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("nothing is dragged when a part of the kit cannot be downloaded", async () => {
+  const drags = catchDrags();
+  online = ["Kick", "Bass"];
+  const works = original;
+  original = (url) =>
+    url.pathname.includes("/13/")
+      ? Response.json({ detail: "Are you online?" }, { status: 502 })
+      : works(url);
+  render(<Page />);
+
+  fireEvent.dragStart(await screen.findByText("Drag the whole kit"));
+  await screen.findByText("The kit could not be dragged: Are you online?");
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(drags).toEqual([]);
+
+  original = works;
+  fireEvent.dragStart(screen.getByText("Drag the whole kit"));
+  await waitFor(() => {
+    expect(drags).toHaveLength(1);
+  });
+  expect(downloads.filter((path) => path.endsWith("/10/original"))).toHaveLength(1);
+});
+
 test("the whole kit or one piece is dragged out and remembered", async () => {
   const invoke = vi.fn<(command: string, args: { item: string[] }) => Promise<void>>();
   invoke.mockResolvedValue();
@@ -223,6 +317,21 @@ test("a library without tagged sounds, and a refused kit, are explained", async 
   expect(onClose).toHaveBeenCalledOnce();
 });
 
+test("a sound that cannot be downloaded says so until another kit is shown", async () => {
+  online = ["Kick"];
+  render(<Page />);
+  const kick = await screen.findByText("Kick 10.wav");
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(
+    new DOMException("", "NotSupportedError"),
+  );
+
+  fireEvent.mouseDown(kick);
+  await screen.findByText("This sound could not be downloaded. Are you online?");
+  fireEvent.click(screen.getByRole("button", { name: "New kit" }));
+  await screen.findByText("Kick 20.wav");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("a piece that cannot be read stops the beat with the reason", async () => {
   render(<Page />);
   await screen.findByText("Kick 10.wav");
@@ -230,7 +339,7 @@ test("a piece that cannot be read stops the beat with the reason", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Play the kit" }));
 
-  await screen.findByText(/^The kit could not be played: .+ could not be read\.$/);
+  await screen.findByText(/^The kit could not be played: .+ could not be read\. /);
   // Closing comes just after the message is drawn.
   await waitFor(() => {
     expect(audio.open).toBe(0);

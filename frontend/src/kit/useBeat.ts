@@ -14,6 +14,7 @@ export function useBeat(pieces: FilledPiece[], bpm: number) {
   const [{ volume }] = usePlayback();
 
   const stop = useCallback(() => {
+    setError(null);
     setPlayer(null);
   }, []);
   const stopOthers = useOneSound(stop);

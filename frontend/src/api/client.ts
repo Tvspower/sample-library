@@ -76,9 +76,9 @@ export function fetchOriginal(sampleId: number) {
   return fetchJson<SampleDetails>(`/api/samples/${String(sampleId)}/original`, { method: "POST" });
 }
 
-/** Lets the backend get the preview of an online sound, so that it plays at once later. */
-export async function loadAhead(sampleId: number) {
-  await (await request(`/api/samples/${String(sampleId)}/audio`)).arrayBuffer();
+/** The backend keeps the preview of an online sound, so it plays at once after this. */
+export async function fetchAudio(sampleId: number): Promise<ArrayBuffer> {
+  return (await request(`/api/samples/${String(sampleId)}/audio`)).arrayBuffer();
 }
 
 export async function removeMissingSample(sampleId: number) {
