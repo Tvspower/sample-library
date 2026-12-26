@@ -31,7 +31,7 @@ def add(library: sqlite3.Connection, slot: str, path: str, **details: Any) -> in
     sample_id = add_sound(library, path, **details)
     with library:
         library.execute(
-            "UPDATE samples SET filename = ? WHERE id = ?", (path.rpartition("/")[2], sample_id)
+            "UPDATE samples SET filename = ? WHERE id = ?", (Path(path).name, sample_id)
         )
     return sample_id
 
@@ -127,9 +127,9 @@ def test_downloaded_sounds_are_not_a_pack(
         library.execute(
             "INSERT INTO imports (folder, status) VALUES (?, 'finished')", (str(tmp_path),)
         )
-    kick = add(library, "Kick", f"{tmp_path}/Klank/dusty kick.wav")
-    add(library, "Snare", f"{tmp_path}/Klank/clean snare.wav")
-    add(library, "Snare", f"{tmp_path}/Pack/dusty snare.wav")
+    kick = add(library, "Kick", str(tmp_path / "Klank" / "dusty kick.wav"))
+    add(library, "Snare", str(tmp_path / "Klank" / "clean snare.wav"))
+    add(library, "Snare", str(tmp_path / "Pack" / "dusty snare.wav"))
 
     assert new_kit(client, keep=kick)["Snare"] == "dusty snare.wav"
 
