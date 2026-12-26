@@ -22,7 +22,7 @@
 
 ## What it does
 
-- **Free library:** more than 15,000 sounds, already tagged. About 50,000 more are planned. You hear a small preview right away, and Klank only downloads the original when you drag the sound into your project.
+- **Free library:** more than 15,000 sounds, already tagged. About 50,000 more are being added right now. You hear a small preview right away, and Klank only downloads the original when you drag the sound into your project.
 - **Licenses:** every sound in the free library is CC0, public domain or CC BY. CC BY sounds need a credit, and the settings show who made each one.
 - **Your own sounds:** add your folders, and Klank gives each sound a kind, such as kick, 808, pad or riser, and a tempo and key where it can find them.
 - **Search:** by name, kind, key or BPM. You can also describe a sound, such as "dusty vinyl snare", and press Enter. Common words work right away, and the optional AI understands any description.
