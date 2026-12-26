@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import { audioUrl, type Sample } from "../api/client";
 import { matchingSpeed, matchOf } from "../project/match";
 import { useWhenHidden } from "../useWhenHidden";
+import { useOneSound } from "./useOneSound";
 import { type Playback, usePlayback } from "./usePlayback";
 
 export interface Player {
@@ -62,11 +63,13 @@ export function usePlayer(projectBpm: number | null, projectKey: string): Player
     clearTimeout(waiting.current);
     element.current?.pause();
   }, []);
+  const stopOthers = useOneSound(stop);
 
   const play = useCallback(
     (sample: Sample, position = 0) => {
       const { duration_ms } = sample;
       clearTimeout(waiting.current);
+      stopOthers();
       current.current = sample;
       const audio = (element.current ??= new Audio());
       audio.onplay = () => {
@@ -100,7 +103,7 @@ export function usePlayer(projectBpm: number | null, projectKey: string): Player
         waiting.current = window.setTimeout(start, BEFORE_SHIFTING_MS);
       }
     },
-    [projectBpm, playback, urlOf],
+    [projectBpm, playback, urlOf, stopOthers],
   );
 
   const progress = useCallback(() => {

@@ -163,6 +163,20 @@ test("playing one piece stops the beat, and leaving does too", async () => {
   expect(audio.open).toBe(0);
 });
 
+test("a sound that starts in the small window stops the beat", async () => {
+  render(<Page />);
+  await screen.findByText("Kick 10.wav");
+  fireEvent.click(screen.getByRole("button", { name: "Play the kit" }));
+  expect(audio.open).toBe(1);
+
+  const smallWindow = new BroadcastChannel("a sound starts");
+  smallWindow.postMessage(null);
+  await waitFor(() => {
+    expect(audio.open).toBe(0);
+  });
+  smallWindow.close();
+});
+
 test("the whole kit or one piece is dragged out and remembered", async () => {
   const invoke = vi.fn<(command: string, args: { item: string[] }) => Promise<void>>();
   invoke.mockResolvedValue();

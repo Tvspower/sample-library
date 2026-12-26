@@ -948,6 +948,25 @@ test("a sound playing in the small window follows the settings of the full windo
   expect([lastPlayer.volume, lastPlayer.loop]).toEqual([0, false]);
 });
 
+test("starting a sound in one window stops the sound in the other", async () => {
+  const pause = vi.spyOn(HTMLMediaElement.prototype, "pause");
+  const full = within(render(<App />).container);
+  const small = within(render(<SmallWindow />).container);
+  fireEvent.mouseDown(await full.findByText("kick a.wav"));
+  const inFull = lastPlayer;
+
+  fireEvent.mouseDown(await small.findByText("snare.wav"));
+  const inSmall = lastPlayer;
+  await waitFor(() => {
+    expect(pause.mock.contexts).toEqual([inFull]);
+  });
+
+  fireEvent.mouseDown(full.getByText("kick b.wav"));
+  await waitFor(() => {
+    expect(pause.mock.contexts).toEqual([inFull, inSmall]);
+  });
+});
+
 test("missing sounds can be listed and found again in another folder", async () => {
   samples = [sample(1, "gone.wav", { is_missing: true }), sample(2, "kick.wav")];
   render(<App />);

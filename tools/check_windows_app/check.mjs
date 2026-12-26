@@ -77,6 +77,17 @@ function titleInFront() {
   return execFileSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" }).trim();
 }
 
+/** Unlike a sound that ends by itself, stopping one calls this. */
+async function noteStops(window) {
+  await window.evaluate(`{
+    const { pause } = HTMLMediaElement.prototype;
+    HTMLMediaElement.prototype.pause = function () {
+      document.body.dataset.stopped = "yes";
+      pause.call(this);
+    };
+  }`);
+}
+
 function backendIsRunning() {
   const script = "(Get-Process python -ErrorAction SilentlyContinue).Path";
   const paths = execFileSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" });
@@ -434,6 +445,7 @@ try {
   sendKeys("^+ ");
   await waitFor("the hotkey to bring the small window in front", appIsInFront);
   const fullWindow = window;
+  await noteStops(fullWindow);
   window = await connect({ small: true });
   await waitFor("the sounds in the small window", () => window.shows(allSounds));
   await waitFor("the cursor in the search box", () =>
@@ -453,15 +465,11 @@ try {
   if (fromBelow !== sounds[lastVisible]) throw new Error(`Dragging the last visible row gave ${fromBelow}`);
   await window.press("ArrowDown");
   await waitFor("the first sound in the small window", () => window.shows("Find similar"));
+  await waitFor("the small window to stop the sound in the full one", () =>
+    fullWindow.evaluate(`document.body.dataset.stopped === "yes"`),
+  );
   await window.screenshot(path.join(screenshotFolder, "3-small.png"));
-  // Unlike a sound that ends by itself, stopping one calls this.
-  await window.evaluate(`{
-    const { pause } = HTMLMediaElement.prototype;
-    HTMLMediaElement.prototype.pause = function () {
-      document.body.dataset.stopped = "yes";
-      pause.call(this);
-    };
-  }`);
+  await noteStops(window);
   const smallWindow = window;
   const landed = await dragRow(0);
   if (landed !== sounds[0]) throw new Error(`Dragging from the small window gave ${landed}`);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { errorMessage } from "../api/client";
+import { useOneSound } from "../samples/useOneSound";
 import { usePlayback } from "../samples/usePlayback";
 import { useWhenHidden } from "../useWhenHidden";
 import { BeatPlayer } from "./BeatPlayer";
@@ -12,14 +13,16 @@ export function useBeat(pieces: FilledPiece[], bpm: number) {
   const [error, setError] = useState<string | null>(null);
   const [{ volume }] = usePlayback();
 
-  const start = () => {
-    setError(null);
-    setPlayer(new BeatPlayer());
-  };
   const stop = useCallback(() => {
     setPlayer(null);
   }, []);
+  const stopOthers = useOneSound(stop);
   useWhenHidden(stop);
+  const start = () => {
+    setError(null);
+    stopOthers();
+    setPlayer(new BeatPlayer());
+  };
 
   useEffect(
     () => () => {
