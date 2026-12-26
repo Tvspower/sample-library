@@ -10,7 +10,7 @@ if ($DropTarget) {
         Text = 'Drop target'; StartPosition = 'Manual'; Left = 700; Top = 40
         Width = 300; Height = 300; AllowDrop = $true; TopMost = $true
     }
-    $form.Add_DragEnter({ $_.Effect = 'Copy' })
+    $form.Add_DragEnter({ $_.Effect = 'Copy'; Set-Content "$DropLog.entered" 'yes' })
     $form.Add_DragDrop({ $_.Data.GetData('FileDrop') | Set-Content $DropLog -Encoding UTF8 })
     [void]$form.ShowDialog()
     exit
@@ -46,7 +46,7 @@ if ($Place) {
     exit
 }
 
-Remove-Item $DropLog -ErrorAction SilentlyContinue
+Remove-Item $DropLog, "$DropLog.entered" -ErrorAction SilentlyContinue
 $start = New-Object Native+Point -Property @{ X = $X; Y = $Y }
 [void][Native]::ClientToScreen($window, [ref]$start)
 $target = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-STA', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-DropLog', "`"$DropLog`"", '-DropTarget'
@@ -60,8 +60,17 @@ try {
     }
     Start-Sleep -Seconds 1
     Move-Mouse $start.X $start.Y
+    $pressed = [Diagnostics.Stopwatch]::StartNew()
     [Native]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
     Move-Mouse 850 200
+    # Like a person, this lets go once the file is over the target. The first drag after a start
+    # can begin late on a slow machine.
+    while (-not (Test-Path "$DropLog.entered") -and $pressed.Elapsed.TotalSeconds -lt 10) {
+        Move-Mouse 851 200
+        Move-Mouse 850 200
+    }
+    $arrived = if (Test-Path "$DropLog.entered") { 'was there' } else { 'had not arrived' }
+    Write-Host "The drag $arrived $($pressed.ElapsedMilliseconds) ms after the press"
     Start-Sleep -Milliseconds 500
     if ($Cancel) {
         [Native]::keybd_event(0x1B, 1, 0, [UIntPtr]::Zero)

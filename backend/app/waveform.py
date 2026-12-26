@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 import soundfile
 
+from app.db.samples import find_file
 from app.ingest.audio_file import UnreadableAudioError
 
 SLICES = 200
@@ -11,15 +12,21 @@ SLICES = 200
 BLOCK_FRAMES = 1_000_000
 
 
-def load_waveform(connection: sqlite3.Connection, sample_id: int, path: Path) -> bytes:
-    """Return the sound's peaks, working them out the first time they are asked for."""
+def load_waveform(connection: sqlite3.Connection, sample_id: int) -> bytes | None:
+    """Return the sound's peaks, working them out the first time they are asked for.
+
+    None means that there is no file to read them from.
+    """
     row = connection.execute(
         "SELECT peaks FROM waveforms WHERE sample_id = ?", (sample_id,)
     ).fetchone()
     if row:
         stored: bytes = row["peaks"]
         return stored
-    peaks = compute_peaks(path)
+    found = find_file(connection, sample_id)
+    if found is None:
+        return None
+    peaks = compute_peaks(found[0])
     with connection:
         connection.execute("INSERT OR REPLACE INTO waveforms VALUES (?, ?)", (sample_id, peaks))
     return peaks

@@ -1,52 +1,120 @@
-# Klank
+<p align="center">
+  <img src="docs/images/startup.gif" width="800" alt="Klank's startup screen: five colored bars moving like a level meter above the name Klank">
+</p>
 
-A free, open-source desktop sample library for Windows and FL Studio, in the spirit of Splice and FL Cloud. It runs on your own computer, with your own folders and openly licensed sounds.
+<p align="center">
+  Klank is a free, open-source sample library for Windows. It has an online library of more than 15,000 free, tagged sounds, so you don't need any sounds of your own. You can also add your own folders, and search, preview and drag everything into your DAW (e.g. Ableton Live, Reaper, Pro Tools, FL Studio).
+</p>
 
-**Status:** early development. You can import a folder, browse it and listen.
+<p align="center">
+  <a href="https://github.com/Duxlol/Klank-sample-library/releases/latest"><img src="docs/images/download.png" height="60" alt="Download for Windows"></a>
+</p>
 
-## Planned for the first version
+<p align="center">
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#get-started">Get started</a> ·
+  <a href="#good-to-know">Good to know</a> ·
+  <a href="#changes">Changes</a> ·
+  <a href="#for-developers">For developers</a>
+</p>
 
-- Import sounds from your folders, and keep the author and license of each one.
-- Tag each sound automatically by type, tempo and key.
-- Find sounds by filter, keyword or description, and preview them from the keyboard.
-- Drag a sound straight into FL Studio.
+![Klank's main window: a colored list of sounds with their kind, waveform, tempo and key. A drum loop is playing at the project's tempo.](docs/images/main-window.png)
 
-The [master plan](open_source_sample_library_master_plan.md) has the full design and the order of work. Decisions made along the way are in [docs/decisions.md](docs/decisions.md).
+## What it does
 
-## Try the Windows app
+- **Free library:** more than 15,000 sounds, already tagged. About 50,000 more are being added right now. You hear a small preview right away, and Klank only downloads the original when you drag the sound into your project.
+- **Licenses:** every sound in the free library is CC0, public domain or CC BY. CC BY sounds need a credit, and the settings show who made each one.
+- **Your own sounds:** add your folders, and Klank gives each sound a kind, such as kick, 808, pad or riser, and a tempo and key where it can find them.
+- **Search:** by name, kind, key or BPM. You can also describe a sound, such as "dusty vinyl snare", and press Enter. Common words work right away, and the optional AI understands any description.
+- **Find similar:** lists the sounds that are closest to the one you selected.
+- **Project tempo and key:** enter or tap your BPM and pick your key, and loops play and land in your project that way. **Fits my project** hides loops that are too far from your tempo, and sounds in a key that doesn't fit.
+- **Drag and drop:** drag one or several sounds from Klank into your project. Loops land as a copy that fits its tempo and key, and **Original** gives you the untouched file.
+- **Kit maker:** picks a kick, snare, hi-hat and bass that go together from your own sounds and the free library, which you can play as a beat and drag out.
+- **Favorites and collections:** a collection can be copied to a normal folder, which you can add to your DAW's browser.
+- **Credits:** saves a list for a collection, with the author and license of each sound where they are known.
+- **New sounds:** files you add to your folders appear in Klank after a few seconds.
 
-You don't need any developer tools.
+## The small window
 
-Finished versions will be on the [releases page](../../releases). To try the newest build before that, open the latest successful run of [Windows app](../../actions/workflows/windows-app.yml) while signed in to GitHub, and download one of these:
+Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> in any program to open a small window that stays on top. Press the keys again to hide it.
 
-- **`klank-installer`** has `Klank Setup.exe`. It adds the app to the Start menu and needs no administrator. When a newer version is on the releases page, the app shows **Update available**, and one click installs it. To update by hand, run a newer installer.
-- **`klank-windows`** is the app without an installer. Unzip it and open `Klank.exe`.
+<p align="center">
+  <img src="docs/images/small-window.gif" width="340" alt="The small window in use: searching for 92bpm, playing three loops, then picking Drums and Kick">
+  &nbsp;
+  <img src="docs/images/small-window-filters.png" width="340" alt="The small window with its filters open, showing only sounds that fit a project at 92 BPM in A minor">
+</p>
 
-Neither is signed, so Windows may show a warning for an unknown publisher.
+You can change the keys in the settings. They also work after you close the main window, because Klank keeps running next to the clock.
 
-While the app is running, Ctrl+Shift+Space opens a small window that stays on top of other programs, and pressing it again hides it. You can choose other keys in the full window's settings. Esc stops the sound that is playing in either window, and hiding the small window stops its sound too.
+## Get started
 
-Closing the full window leaves the app running next to the clock, so that these keys keep working. Click its icon there to open the window again, or right-click it to quit. The settings have a switch to quit on closing instead, and one to start the app with Windows.
+1. Download `Klank-Setup` from the [releases page](https://github.com/Duxlol/Klank-sample-library/releases/latest) and open it. You need Windows 10 or 11, but no administrator.
+2. Windows may say that it doesn't know the publisher, because Klank isn't signed with a paid certificate. Click **More info**, then **Run anyway**.
+3. Click **Use Klank's free library**, choose a folder with your own sounds, or do both. Your own sounds can be WAV, AIFF, FLAC, MP3 or OGG.
 
-The app keeps its database and temporary files in a `data` folder next to the program. It also has a `Test Sounds` folder to try.
+The free library needs an internet connection.
 
-### Move from the unzipped app to the installed one
+Your own sounds are first sorted by their names. To also listen to them, Klank asks before it downloads an AI (740 MB, once). After that, it tags them in the background and works without the internet.
 
-Close the app, run the installer, and choose the folder that has your `Klank.exe` (`Sample Library.exe` in version 0.1.0) and `data`. The app is updated there and your library stays, so nothing is tagged again. To have the app somewhere else, move that whole folder before you run the installer.
+### Useful keys
 
-### Update from Sample Library 0.1.0
+| Keys | What they do |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> | Play the previous or next sound |
+| <kbd>Space</kbd> | Play the sound again |
+| <kbd>Ctrl</kbd> + <kbd>F</kbd> | Go to the search box |
+| <kbd>Enter</kbd> in the search box | Search by description instead of name |
+| <kbd>Esc</kbd> | Stop the sound and go back to the list |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> | Show or hide the small window |
+
+## Good to know
+
+- **Your files:** Klank never changes, moves, deletes or uploads your sounds. It only goes online for its free library, to download its AI and to look for updates.
+- **Virus scan:** every build is scanned with Microsoft Defender, and each release lists the checksums of its files.
+- **DAWs:** Klank drags normal files, so it isn't tied to one DAW. We have only tested it with FL Studio so far. If you use another one, please [report how it went](https://github.com/Duxlol/Klank-sample-library/issues).
+- **Wrong tags:** in a test with 244 sounds, 82% got the right main kind from the audio alone. Clear file names help. The key is often empty, because Klank leaves it out when it isn't sure. You can correct any tag, and Klank keeps your correction.
+- **Mac:** there is no Mac version.
+
+<details>
+<summary><b>Updating, moving and removing Klank</b></summary>
+
+### Update
+
+When there is a new version, Klank shows **Update available**, and one click installs it. To update by hand, run the newer installer. You can update in the middle of tagging, and it continues afterwards.
+
+### Without the installer
+
+`Klank-….zip` on the releases page is the same app. Unzip it and open `Klank.exe`.
+
+To change to the installed app later, close Klank, run the installer, and choose the folder that has your `Klank.exe` (`Sample Library.exe` in version 0.1.0) and `data`. Your library stays, so nothing is tagged again. To have the app somewhere else, move that whole folder before you run the installer.
+
+### From Sample Library 0.1.0
 
 Klank was called Sample Library until version 0.1.0. An update replaces the old program and its shortcuts, and leaves your library where it is. That folder keeps its old name. If you pinned the old app to the taskbar, pin Klank again.
 
-### Remove the app
+### Quit
 
-Uninstall it in Windows' settings. Your library's database stays unless you tick **Delete the application data**. If you only unzipped the app, turn off **Start Klank with Windows** in its settings, quit it, and delete its folder. Your sounds and the folder with your copied collections stay where they are.
+Closing the main window leaves Klank running next to the clock. Right-click its icon there to quit. The settings have a switch to quit on closing instead, and one to start Klank with Windows.
 
-### Backups
+### Where your library is
 
-Tags are saved while the app works, so you can update in the middle of tagging, and it continues afterwards. Before an update changes the database, the app saves a copy of it in the `data` folder as `library.backup.db`. Each new copy replaces the last.
+The database and temporary files are in a `data` folder next to the program. Before an update changes the database, Klank saves a copy there as `library.backup.db`. Each new copy replaces the last.
 
-## Run it from source
+### Remove
+
+Uninstall Klank in Windows' settings. Your library's database stays unless you tick **Delete the application data**. If you only unzipped the app, turn off **Start Klank with Windows** in its settings, quit it, and delete its folder. Your sounds and the folder with your copied collections stay where they are.
+
+</details>
+
+## Changes
+
+[CHANGELOG.md](CHANGELOG.md) has what changed in each version. For ideas and bugs, [open an issue](https://github.com/Duxlol/Klank-sample-library/issues).
+
+## For developers
+
+Klank is a Python and FastAPI backend with a React interface, in a Tauri desktop app. Sounds and tags are in SQLite, and an open [CLAP model](https://huggingface.co/laion/clap-htsat-unfused) compares sounds with words and with each other.
+
+### Run it from source
 
 Install the tools once. On Windows, in PowerShell:
 
@@ -63,26 +131,31 @@ just setup
 just dev
 ```
 
-Open http://127.0.0.1:5173. Paste the path of a folder to import it (later ones go in Settings), then browse with Up and Down, and press Space to replay. Click in a waveform to play from there. Ctrl+F goes to the search box, Tab to the filters, and Esc back to the sounds. `just setup` also downloads Python if you don't have the right version.
+Open http://127.0.0.1:5173 and paste the path of a folder to import it. `just setup` also downloads Python if you don't have the right version. In the browser you can't drag sounds out or open the small window, because those need the Windows app.
 
-`just package` builds the Windows app. It also needs [Rust](https://www.rust-lang.org/tools/install).
+| Command | What it does |
+|---|---|
+| `just check` | Runs every check. Do this before you open a pull request. |
+| `just format` | Fixes formatting and simple lint problems |
+| `just package` | Builds the Windows app. Also needs [Rust](https://www.rust-lang.org/tools/install) and PowerShell 7. |
+| `just bench` | Times the API with 80,000 made-up sounds, without touching your library |
+| `just` | Lists all commands |
 
-To prepare a release, raise the version in `frontend/src-tauri/tauri.conf.json`, add its section to [CHANGELOG.md](CHANGELOG.md) from the "Patch note" lines of the merged pull requests, let the [Windows check](.github/workflows/windows-app.yml) update from the version published before it, and get that into `main`. The [Release](../../actions/workflows/release.yml) workflow then starts by itself, and asks for your approval before it uses the signing key. It makes a draft that only you can see. Without a new version number, it does nothing. You can also start it by hand. Nothing is public until you open it on the releases page and press **Publish release**.
+To try the newest build without building it, sign in to GitHub, open the latest successful run of [Windows app](https://github.com/Duxlol/Klank-sample-library/actions/workflows/windows-app.yml), and download `klank-installer`.
 
-The workflow signs the installer with the secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` in the GitHub environment `release`. Limit that environment to `main`, with yourself as required reviewer, and keep the secrets nowhere else on GitHub. Keep a copy of both elsewhere, because GitHub never shows them again. The public key that belongs to it is in `tauri.conf.json`, and the app accepts no other.
-
-Run `just check` before opening a pull request. `just` on its own lists every command.
-
-`just bench` times the API with 80,000 made-up sounds. It works in a temporary folder and does not touch your library.
-
-## Layout
+### Folders and documents
 
 | Folder | Contents |
 |---|---|
 | `backend/` | Python API, database and audio analysis |
 | `frontend/` | React interface, with the Tauri desktop app in `src-tauri/` |
-| `tools/` | The check that uses the built Windows app |
-| `docs/` | Decisions and sound source terms |
+| `tools/` | The Sound Collector, and the scripts that build and check the Windows app |
+| `docs/` | Decisions, sound sources and how releases are made |
+
+- [The master plan](open_source_sample_library_master_plan.md) has the full design and the order of work.
+- [docs/decisions.md](docs/decisions.md) has the decisions made along the way, and how well the tags scored.
+- [docs/fl-studio.md](docs/fl-studio.md) has the drag and drop tests.
+- [docs/releasing.md](docs/releasing.md) has the steps for a new version.
 
 ## License
 

@@ -1,11 +1,10 @@
-import { Playhead } from "./Playhead";
 import { Waveform } from "./Waveform";
 
 interface Props {
   sampleId: number;
   color: string;
-  /** Left out when another sound is selected. */
-  progress?: (() => number) | undefined;
+  /** Left out while the sound does not play. */
+  progress?: (() => number | null) | undefined;
   /** Called with the clicked place, from 0 (the start of the sound) to 1. */
   onPlayFrom: (position: number) => void;
 }
@@ -23,8 +22,7 @@ export function ClickableWaveform({ sampleId, color, progress, onPlayFrom }: Pro
         onPlayFrom((event.clientX - left) / width);
       }}
     >
-      <Waveform sampleId={sampleId} color={color} />
-      {progress && <Playhead progress={progress} />}
+      <Waveform sampleId={sampleId} color={color} progress={progress} />
     </div>
   );
 }

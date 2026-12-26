@@ -2,6 +2,8 @@ import { COLUMNS } from "./SampleRow";
 import { percent, timePosition } from "./timeScale";
 
 const TICK_SECONDS = [0.5, 1, 2, 5, 10, 20];
+// In the usual window, there is only room for the others.
+const EXTRA_TICKS = [1, 10];
 
 export function ListHeader() {
   return (
@@ -15,7 +17,9 @@ export function ListHeader() {
         {TICK_SECONDS.map((seconds) => (
           <span
             key={seconds}
-            className="absolute whitespace-nowrap border-l border-[#8f82a6] pl-1"
+            className={`absolute whitespace-nowrap border-l border-[#8f82a6] pl-1 ${
+              EXTRA_TICKS.includes(seconds) ? "max-[1200px]:hidden" : ""
+            }`}
             style={{ left: percent(timePosition(seconds * 1000)) }}
           >
             {seconds} s

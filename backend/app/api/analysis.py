@@ -10,7 +10,11 @@ router = APIRouter(prefix="/analysis")
 
 
 class AnalysisStatus(BaseModel):
-    state: Literal["idle", "running", "paused", "failed"]
+    state: Literal["idle", "running", "paused", "failed", "needs_download"]
+    """`needs_download` means that sounds are waiting, and the user was not asked yet."""
+    has_tagger: bool
+    tagger_size: int
+    """What it takes to download the tagger, in bytes."""
     error: str | None
     waiting: int
     analyzed: int
@@ -25,6 +29,8 @@ def read_status(database: Database, analyzer: Analyzer) -> AnalysisStatus:
     status, progress = analyzer.status, read_progress(database)
     return AnalysisStatus(
         state=status.state,
+        has_tagger=analyzer.has_tagger,
+        tagger_size=analyzer.tagger_size,
         error=status.error,
         waiting=progress.waiting,
         analyzed=progress.analyzed,
@@ -42,6 +48,6 @@ def pause(database: Database, analyzer: Analyzer) -> AnalysisStatus:
 
 @router.post("/resume")
 def resume(database: Database, analyzer: Analyzer) -> AnalysisStatus:
-    """Continue after a pause, or try again after a failure."""
+    """Continue after a pause, try again after a failure, or download the tagger."""
     analyzer.resume()
     return read_status(database, analyzer)

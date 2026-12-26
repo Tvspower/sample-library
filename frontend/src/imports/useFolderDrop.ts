@@ -1,7 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useEffect, useEffectEvent, useState } from "react";
-import { isOwnDrag, ownDragDroppedInside } from "../samples/dragFile";
+import { isOwnDrag, ownDragDroppedInside } from "../samples/dragFiles";
 
 /** Tells whether something is held over the window, and passes on what is dropped. */
 export function useFolderDrop(onDrop: (paths: string[]) => void): boolean {

@@ -1,37 +1,11 @@
-import { invoke } from "@tauri-apps/api/core";
-import { type KeyboardEvent, useEffect, useState } from "react";
-import { errorMessage } from "../api/client";
+import { type KeyboardEvent, useState } from "react";
 import { BUTTON, Setting } from "./Setting";
+import { useHotkey } from "./useHotkey";
 
 /** Shows and changes the keys that open the small window from FL Studio. */
 export function HotkeySetting() {
-  const [keys, setKeys] = useState("");
-  const [works, setWorks] = useState(true);
+  const { keys, works, error, choose } = useHotkey();
   const [choosing, setChoosing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    invoke<[string, boolean]>("hotkey")
-      .then(([keys, works]) => {
-        setKeys(keys);
-        setWorks(works);
-      })
-      .catch((reason: unknown) => {
-        setError(errorMessage(reason));
-      });
-  }, []);
-
-  const choose = async (chosen: string) => {
-    setChoosing(false);
-    setError(null);
-    try {
-      await invoke("set_hotkey", { keys: chosen });
-      setKeys(chosen);
-      setWorks(true);
-    } catch (reason) {
-      setError(errorMessage(reason));
-    }
-  };
 
   const listen = (event: KeyboardEvent) => {
     if (!choosing || event.key === "Tab") return;
@@ -40,7 +14,9 @@ export function HotkeySetting() {
     event.stopPropagation();
     if (event.key === "Escape") setChoosing(false);
     const pressed = combination(event);
-    if (pressed) void choose(pressed);
+    if (!pressed) return;
+    setChoosing(false);
+    void choose(pressed);
   };
 
   return (

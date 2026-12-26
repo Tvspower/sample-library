@@ -1,8 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { useFolderDrop } from "./imports/useFolderDrop";
 import { ProjectSentence } from "./project/ProjectSentence";
-import { projectBpm } from "./project/useProject";
+import { focusProjectBpm, projectBpm } from "./project/useProject";
 import { FilterLabels } from "./samples/FilterLabels";
 import { FiltersButton } from "./samples/FiltersButton";
 import { toQuery } from "./samples/filters";
@@ -49,21 +50,20 @@ export function SmallWindow() {
             change({ kind });
           }}
         />
-        {filtersOpen ? (
-          <>
-            <SmallFilters filters={filters} onChange={change} />
-            <h2 className="-mb-1.5 text-xs text-dim">My project</h2>
-            <ProjectSentence
-              small
-              project={filters.project}
-              onChange={changeProject}
-              fits={filters.fitsProject}
-              onFits={(fitsProject) => {
-                change({ fitsProject });
-              }}
-            />
-          </>
-        ) : (
+        <div hidden={!filtersOpen} className="flex flex-col gap-2.5 folds">
+          <SmallFilters filters={filters} onChange={change} />
+          <h2 className="-mb-1.5 text-xs text-dim">My project</h2>
+          <ProjectSentence
+            small
+            project={filters.project}
+            onChange={changeProject}
+            fits={filters.fitsProject}
+            onFits={(fitsProject) => {
+              change({ fitsProject });
+            }}
+          />
+        </div>
+        {!filtersOpen && (
           <FilterLabels filters={filters} onChange={change} onProject={changeProject} />
         )}
         {filters.similar && (
@@ -81,7 +81,15 @@ export function SmallWindow() {
         filters={query}
         version={timesShown}
         projectBpm={projectBpm(filters.project)}
+        projectKey={filters.project.key}
         onFindSimilar={findSimilar}
+        onSetBpm={() => {
+          // The field can only be used while the filters are open.
+          flushSync(() => {
+            setFiltersOpen(true);
+          });
+          focusProjectBpm();
+        }}
       >
         <NoMatches filters={settled} onChange={setFilters} />
       </SampleList>

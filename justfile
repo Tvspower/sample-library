@@ -85,6 +85,11 @@ check-frontend:
 test-local:
     uv run --group models pytest -m local
 
+# Work out what the words in backend/app/search/known_words.txt sound like, after changing that list
+[working-directory: 'backend']
+describe-words:
+    uv run --group models python -m tools.describe_words
+
 # Score the automatic tags on 549 labeled sounds. Downloads about 1 GB into the data folder once
 [working-directory: 'backend']
 eval *arguments:

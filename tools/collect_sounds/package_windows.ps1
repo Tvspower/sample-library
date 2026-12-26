@@ -19,6 +19,7 @@ $signature = Get-AuthenticodeSignature "$program/python.exe"
 if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Python Software Foundation') {
     throw "python.exe is not signed by the Python Software Foundation: $($signature.Status)"
 }
+& ../copy_visual_cpp.ps1 $program
 
 $requirements = Join-Path ([IO.Path]::GetTempPath()) 'sound-collector-requirements.txt'
 uv export --locked --no-dev --output-file $requirements --quiet
@@ -26,6 +27,8 @@ uv pip install --target "$program/packages" --python-version 3.13 --require-hash
 # Command line starters, which the program does not use. They are unsigned .exe files.
 if (Test-Path "$program/packages/bin") { Remove-Item -Recurse "$program/packages/bin" }
 Copy-Item *.py "$program/app"
+# Klank's own import and analysis, which find the tags.
+Copy-Item -Recurse ../../backend/app "$program/app/app" -Exclude __pycache__
 # This file is Python's whole search path, so nothing else installed on the PC is ever loaded.
 Set-Content "$program/python313._pth" 'python313.zip', '.', 'app', 'packages'
-Copy-Item 'Sound Collector.bat' $folder
+Copy-Item 'Sound Collector.bat', 'Upload Sounds.bat' $folder

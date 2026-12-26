@@ -1,3 +1,4 @@
+import webbrowser
 from pathlib import Path
 from typing import Annotated, Literal, get_args
 
@@ -6,22 +7,24 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.analysis.classify import Vectors
-from app.api.dependencies import Database, Descriptions, VectorStore
+from app.api.dependencies import Database, Descriptions, OnlineFiles, VectorStore
 from app.db.corrections import (
     STORED_FIELDS,
     Correction,
     InvalidCorrectionError,
     save_correction,
 )
-from app.db.samples import find_file, read_samples, search_samples
+from app.db.samples import Sort, find_file, read_samples, search_samples
 from app.ingest.audio_file import UnreadableAudioError
 from app.matching import MAX_SECONDS, Match, matched_copy
-from app.preview import playable_file
+from app.preview import playable_file, shifted_file
 from app.search.counts import FilterCounts, OptionCount, count_options, count_tags
-from app.search.descriptions import ModelMissingError
 from app.search.filters import Filters, KeyRoot, SampleType
+from app.search.known_words import UnknownWordsError
 from app.search.words import index_outdated
 from app.settings import preview_cache_dir
+from app.shared.credits import report_address
+from app.shared.web import OnlineError
 from app.waveform import load_waveform
 
 router = APIRouter(prefix="/samples")
@@ -30,9 +33,12 @@ router = APIRouter(prefix="/samples")
 class Sample(BaseModel):
     id: int
     filename: str
-    filepath: str
+    filepath: str | None
+    """Empty for a sound of the shared library that was never on this computer."""
     duration_ms: int
     is_missing: bool
+    is_online: bool
+    """Its file is not here, but can be downloaded from the shared library."""
     analysis_status: Literal["pending", "analyzed", "failed"]
     category: str | None
     sub_category: str | None
@@ -60,6 +66,8 @@ class MatchRequest(BaseModel):
     speed: float = Field(ge=0.5, le=2)
     """Above 1 makes the loop faster."""
     semitones: int = Field(ge=-12, le=12)
+    tempo: float | None = Field(default=None, gt=0, le=1000)
+    """The project's BPM, or else the loop's own. Stored in the copy, for programs that read it."""
     folder: str
 
 
@@ -93,6 +101,15 @@ class PageOfFilters(Filters):
         return Filters(**self.model_dump(include=set(Filters.model_fields)))
 
 
+class SortedPage(PageOfFilters):
+    sort: Sort | None = Field(
+        default=None,
+        description="Sorted by name without this, or recently used sounds by when they were used."
+        ' "newest" was added to the library last.',
+    )
+    seed: int = Field(default=0, ge=0, lt=2**31, description="Each gives another random order.")
+
+
 class DescribedPage(PageOfFilters):
     description: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
@@ -100,10 +117,12 @@ class DescribedPage(PageOfFilters):
 
 
 @router.get("")
-def list_samples(database: Database, query: Annotated[PageOfFilters, Query()]) -> SamplePage:
+def list_samples(database: Database, query: Annotated[SortedPage, Query()]) -> SamplePage:
     filters = query.filters()
     _prepare_search(database, filters)
-    total, rows = search_samples(database, filters, query.limit, query.offset)
+    total, rows = search_samples(
+        database, filters, query.limit, query.offset, query.sort, query.seed
+    )
     return SamplePage(total=total, items=[Sample.model_validate(dict(row)) for row in rows])
 
 
@@ -131,8 +150,13 @@ def list_by_description(
     """Sounds sorted by how well they fit a description, such as "dusty vinyl snare"."""
     try:
         target = descriptions.read(query.description)
-    except ModelMissingError as error:
-        raise HTTPException(503, "The AI model has not been downloaded yet.") from error
+    except UnknownWordsError as error:
+        words = ", ".join(f"“{word}”" for word in error.words) or "this description"
+        message = (
+            f"Klank cannot search for {words} yet. Use other words, or let Klank listen to sounds, "
+            "which you can turn on in the settings."
+        )
+        raise HTTPException(503, message) from error
     return _ranked_page(database, vectors, target, query)
 
 
@@ -161,7 +185,8 @@ def correct_sample(sample_id: int, correction: Correction, database: Database) -
     """Save the user's corrections. They win over the analysis, also when it runs again."""
     current = _details_or_404(database, sample_id)
     try:
-        save_correction(database, sample_id, correction, current.category, current.sub_category)
+        with database:
+            save_correction(database, sample_id, correction, current.category, current.sub_category)
     except InvalidCorrectionError as error:
         raise HTTPException(422, str(error)) from error
     return _details_or_404(database, sample_id)
@@ -204,10 +229,12 @@ def make_matched_copy(sample_id: int, request: MatchRequest, database: Database)
     if not folder.is_absolute():
         raise HTTPException(422, "Choose a folder with its full path.")
     sample = _details_or_404(database, sample_id)
-    if sample.duration_ms > MAX_SECONDS * 1000:
-        raise HTTPException(422, f"Only loops up to {MAX_SECONDS} seconds can be matched.")
-    path, sha256 = _file_or_404(database, sample_id)
-    match = Match(request.speed, request.semitones, drums=sample.category == "Drums")
+    _refuse_songs(sample)
+    found = find_file(database, sample_id)
+    if found is None:
+        raise HTTPException(404, "The sound's file could not be found.")
+    path, sha256 = found
+    match = Match(request.speed, request.semitones, sample.category == "Drums", request.tempo)
     try:
         copy = matched_copy(path, sha256, match, _match_label(sample, match), folder)
     except UnreadableAudioError as error:
@@ -218,14 +245,61 @@ def make_matched_copy(sample_id: int, request: MatchRequest, database: Database)
 
 
 @router.get("/{sample_id}/audio", response_class=FileResponse)
-def read_audio(sample_id: int, database: Database) -> FileResponse:
-    """The sound as the window can play it. Supports byte ranges."""
-    path, sha256 = _file_or_404(database, sample_id)
+def read_audio(
+    sample_id: int,
+    database: Database,
+    online: OnlineFiles,
+    semitones: Annotated[int, Query(ge=-12, le=12)] = 0,
+) -> FileResponse:
+    """The sound as the window can play it, or higher or lower. Supports byte ranges.
+
+    This is a smaller version of a sound that is only online.
+    """
+    found = find_file(database, sample_id)
+    if found is None:
+        try:
+            preview = online.preview(database, sample_id)
+        except OnlineError as error:
+            raise HTTPException(502, str(error)) from error
+        if preview is None:
+            raise HTTPException(404, "The sound's file could not be found.")
+        # The original sounds better, so what is made of the preview is kept under another name.
+        found = (preview, f"{preview.stem}-preview")
+    path, sha256 = found
     try:
+        if semitones:
+            _refuse_songs(_details_or_404(database, sample_id))
+            shifted = shifted_file(path, sha256, semitones, preview_cache_dir())
+            return FileResponse(shifted, media_type="audio/wav")
         playable, media_type = playable_file(path, sha256, preview_cache_dir())
     except UnreadableAudioError as error:
         raise HTTPException(422, str(error)) from error
     return FileResponse(playable, media_type=media_type)
+
+
+@router.post("/{sample_id}/original")
+def fetch_original(sample_id: int, database: Database, online: OnlineFiles) -> SampleDetails:
+    """Download the sound's file if it is only online, so that it has a `filepath`."""
+    _details_or_404(database, sample_id)
+    try:
+        path = online.original(database, sample_id)
+    except OnlineError as error:
+        raise HTTPException(502, str(error)) from error
+    except OSError as error:
+        raise HTTPException(507, f"The sound could not be saved: {error.strerror}") from error
+    if path is None:
+        raise HTTPException(404, "The sound's file could not be found.")
+    return _details_or_404(database, sample_id)
+
+
+@router.post("/{sample_id}/report", status_code=204)
+def report_sample(sample_id: int, database: Database) -> None:
+    """Open a web form about a sound of the shared library in the user's browser."""
+    address = report_address(database, sample_id)
+    if address is None:
+        raise HTTPException(404, "This sound is not in Klank's shared library.")
+    if not webbrowser.open(address):
+        raise HTTPException(503, "Your browser could not be opened.")
 
 
 @router.get(
@@ -235,11 +309,12 @@ def read_audio(sample_id: int, database: Database) -> FileResponse:
 )
 def read_waveform(sample_id: int, database: Database) -> Response:
     """One byte per slice of the sound, from 0 (silent) to 255 (full volume)."""
-    path, _ = _file_or_404(database, sample_id)
     try:
-        peaks = load_waveform(database, sample_id, path)
+        peaks = load_waveform(database, sample_id)
     except UnreadableAudioError as error:
         raise HTTPException(422, str(error)) from error
+    if peaks is None:
+        raise HTTPException(404, "The sound's file could not be found.")
     return Response(peaks, media_type="application/octet-stream")
 
 
@@ -279,7 +354,7 @@ def _ranked_page(
 def _details_or_404(database: Database, sample_id: int) -> SampleDetails:
     rows = read_samples(database, [sample_id])
     # A sound without a location was replaced by an edited version of its file.
-    if not rows or rows[0]["filepath"] is None:
+    if not rows or (rows[0]["filepath"] is None and not rows[0]["is_online"]):
         raise HTTPException(404, "There is no such sound.")
     tags = database.execute(
         "SELECT name FROM tags WHERE id IN (SELECT tag_id FROM sample_tags WHERE sample_id = ?)"
@@ -304,6 +379,11 @@ def _details_or_404(database: Database, sample_id: int) -> SampleDetails:
     )
 
 
+def _refuse_songs(sample: Sample) -> None:
+    if sample.duration_ms > MAX_SECONDS * 1000:
+        raise HTTPException(422, f"Only loops up to {MAX_SECONDS} seconds can be matched.")
+
+
 def _match_label(sample: Sample, match: Match) -> str:
     """Say what changed, such as "140 BPM - Am"."""
     changes = []
@@ -321,16 +401,9 @@ def _match_label(sample: Sample, match: Match) -> str:
             changes.append(moved + ("m" if mode == "minor" else "maj"))
         else:
             changes.append(f"{match.semitones:+} semitones")
-    return " - ".join(changes) or "copy"
+    return " - ".join(changes) or (f"{sample.bpm:g} BPM" if sample.bpm else "copy")
 
 
 def _prepare_search(database: Database, filters: Filters) -> None:
     if filters.q:
         index_outdated(database)
-
-
-def _file_or_404(database: Database, sample_id: int) -> tuple[Path, str]:
-    found = find_file(database, sample_id)
-    if found is None:
-        raise HTTPException(404, "The sound's file could not be found.")
-    return found

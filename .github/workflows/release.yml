@@ -40,13 +40,8 @@ jobs:
     if: needs.version.outputs.new
     uses: ./.github/workflows/windows-app.yml
 
-  collector:
-    needs: version
-    if: needs.version.outputs.new
-    uses: ./.github/workflows/collect-sounds.yml
-
   draft:
-    needs: [app, collector]
+    needs: app
     if: github.ref == 'refs/heads/main'
     # Has the signing key. Its settings on GitHub allow only main, and ask the owner first.
     environment: release

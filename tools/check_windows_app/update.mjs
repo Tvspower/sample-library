@@ -41,10 +41,11 @@ const server = createServer((request, response) => {
 await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
 
 await importSounds(backend, data, soundFolder);
-// As if the tagging had come this far. The checks do not download the real AI model.
-query(`INSERT INTO analysis (sample_id, category, analysis_version)
+// As if the tagging had come this far, and replaced what the names said. The checks do not download the real AI model.
+query(`INSERT OR REPLACE INTO analysis (sample_id, category, analysis_version)
   SELECT id, 'Drums', '${manifest.analysis_version}' FROM samples ORDER BY id LIMIT ${TAGGED}`);
-query("UPDATE samples SET status = 'analyzed' WHERE id IN (SELECT sample_id FROM analysis)");
+query(`UPDATE samples SET status = 'analyzed' WHERE id IN (
+  SELECT sample_id FROM analysis WHERE analysis_version = '${manifest.analysis_version}')`);
 // Would survive only if the update left the old Python files behind.
 const leftover = path.join(backend, "app/from_an_old_version.py");
 writeFileSync(leftover, "");

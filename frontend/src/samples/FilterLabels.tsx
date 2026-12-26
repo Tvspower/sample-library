@@ -1,11 +1,17 @@
 import { type Project, projectBpm } from "../project/useProject";
-import type { Filters } from "./filters";
+import { type Filters, isRanked, type Sort } from "./filters";
 
 interface Props {
   filters: Filters;
   onChange: (changes: Partial<Filters>) => void;
   onProject: (changes: Partial<Project>) => void;
 }
+
+const SORTS: Record<Exclude<Sort, "">, string> = {
+  newest: "Newest first",
+  bpm: "By BPM",
+  random: "Shuffled",
+};
 
 /** What is chosen in the small window's folded filters. A click takes one away. */
 export function FilterLabels({ filters, onChange, onProject }: Props) {
@@ -37,6 +43,12 @@ export function FilterLabels({ filters, onChange, onProject }: Props) {
   if (fitsProject && (bpm !== null || project.key)) {
     add("Fits my project", () => {
       onChange({ fitsProject: false });
+    });
+  }
+
+  if (filters.sort && !isRanked(filters)) {
+    add(SORTS[filters.sort], () => {
+      onChange({ sort: "" });
     });
   }
 

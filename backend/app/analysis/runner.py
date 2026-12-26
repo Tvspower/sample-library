@@ -9,10 +9,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from app.analysis.tagger import TaggerFiles
 from app.db.analysis import read_progress
 from app.db.database import connect
 
-State = Literal["idle", "running", "paused", "failed"]
+State = Literal["idle", "running", "paused", "failed", "needs_download"]
 
 if sys.platform == "win32":
     # No window of its own, and only the computing time that other programs leave over.
@@ -25,7 +26,7 @@ else:
 class Status:
     state: State
     error: str | None = None
-    # Only while the AI model is being downloaded.
+    # Only while the tagger is being downloaded.
     downloaded_bytes: int | None = None
     download_size: int | None = None
 
@@ -33,7 +34,14 @@ class Status:
 class AnalysisRunner:
     """Runs the analysis in a separate process with low priority, so FL Studio comes first."""
 
-    def __init__(self, database_path: Path, command: Sequence[str | Path]) -> None:
+    def __init__(
+        self,
+        database_path: Path,
+        command: Sequence[str | Path],
+        tagger: TaggerFiles | None = None,
+    ) -> None:
+        """With `tagger`, the user is asked first before it is downloaded."""
+        self._tagger = tagger
         self._database_path = database_path
         self._command = command
         self._lock = threading.Lock()
@@ -51,7 +59,18 @@ class AnalysisRunner:
             if self._status.state != "paused":
                 self._start()
 
+    @property
+    def has_tagger(self) -> bool:
+        return self._tagger is None or self._tagger.is_complete()
+
+    @property
+    def tagger_size(self) -> int:
+        return self._tagger.size if self._tagger else 0
+
     def resume(self) -> None:
+        """Continue after a pause or a failure, or download the tagger because the user wants it."""
+        if self._tagger:
+            self._tagger.want()
         with self._lock:
             self._start()
 
@@ -71,9 +90,14 @@ class AnalysisRunner:
             self._run_again = True
             return
         with closing(connect(self._database_path)) as connection:
-            if read_progress(connection).waiting == 0:
-                self._status = Status("idle")
-                return
+            has_work = read_progress(connection).waiting > 0
+        if self._tagger and not self._tagger.is_wanted():
+            self._status = Status("needs_download" if has_work else "idle")
+            return
+        # An update of the app may need other packages, also for searching.
+        if not has_work and self.has_tagger:
+            self._status = Status("idle")
+            return
         self._run_again = False
         self._process = subprocess.Popen(  # noqa: S603 - a fixed command of our own
             self._command,
@@ -129,4 +153,9 @@ class AnalysisRunner:
 
 
 def worker_command(database_path: Path, models: Path) -> list[str | Path]:
-    return [sys.executable, "-m", "app.analysis.worker", database_path, models]
+    return [sys.executable, "-m", "app.analysis.start_worker", database_path, models]
+
+
+def report(**values: int | str) -> None:
+    """Tell the app something, from the worker's process."""
+    print(json.dumps(values), flush=True)

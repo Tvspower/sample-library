@@ -14,7 +14,7 @@ const FIELD = "h-9 border-b-2 border-[#8f82a6] bg-window px-1 font-semibold text
 /** The filters, written as a sentence: "Show loops in A minor that feels warm". */
 export function FilterSentence({ filters, counts, tags, onChange }: Props) {
   return (
-    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-soft">
+    <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-soft">
       Show
       <Choice
         label="One-shots or loops"
@@ -42,6 +42,8 @@ export function FilterSentence({ filters, counts, tags, onChange }: Props) {
       <Choice
         label="Tag"
         value={filters.tag}
+        // As wide as its longest tag, it would push the BPM to a second line.
+        className="w-22"
         onPick={(tag) => {
           onChange({ tag });
         }}
@@ -85,10 +87,11 @@ interface ChoiceProps {
   label: string;
   value: string;
   onPick: (value: string) => void;
+  className?: string;
   children: ReactNode;
 }
 
-export function Choice({ label, value, onPick, children }: ChoiceProps) {
+export function Choice({ label, value, onPick, className = "", children }: ChoiceProps) {
   const usedMouse = useRef(false);
   return (
     <select
@@ -105,7 +108,7 @@ export function Choice({ label, value, onPick, children }: ChoiceProps) {
         // The arrow keys then browse the sounds again. With the keyboard, they are still choosing.
         if (usedMouse.current) event.target.blur();
       }}
-      className={`${FIELD} max-w-48`}
+      className={`${FIELD} max-w-48 ${className}`}
     >
       {children}
     </select>
@@ -116,14 +119,15 @@ interface TempoProps {
   label: string;
   value: string;
   onType: (value: string) => void;
+  placeholder?: string;
 }
 
-export function Tempo({ label, value, onType }: TempoProps) {
+export function Tempo({ label, value, onType, placeholder = "any" }: TempoProps) {
   return (
     <input
       aria-label={label}
       inputMode="decimal"
-      placeholder="any"
+      placeholder={placeholder}
       value={value}
       onChange={(event) => {
         onType(event.target.value);

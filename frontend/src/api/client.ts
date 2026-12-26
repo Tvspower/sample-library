@@ -1,3 +1,4 @@
+import type { Match } from "../project/match";
 import type { components } from "./schema";
 
 export type Sample = components["schemas"]["Sample"];
@@ -5,15 +6,21 @@ export type SampleDetails = components["schemas"]["SampleDetails"];
 export type Correction = Partial<components["schemas"]["Correction"]>;
 export type SamplePage = components["schemas"]["SamplePage"] &
   Partial<components["schemas"]["RankedPage"]>;
+export type KitPiece = components["schemas"]["KitPiece"];
 export type Collection = components["schemas"]["Collection"];
 export type CopyReport = components["schemas"]["CopyReport"];
 export type Credit = components["schemas"]["Credit"];
 export type SavedCredits = components["schemas"]["SavedCredits"];
 export type Import = components["schemas"]["Import"];
+export type FolderPage = components["schemas"]["FolderPage"];
+export type RemovalPreview = components["schemas"]["RemovalPreview"];
 export type ImportFailure = components["schemas"]["ImportFailure"];
 export type OptionCount = components["schemas"]["OptionCount"];
 export type FilterCounts = components["schemas"]["FilterCounts"];
 export type AnalysisStatus = components["schemas"]["AnalysisStatus"];
+export type FeedbackLinks = components["schemas"]["Feedback"];
+export type SharedMaker = components["schemas"]["Maker"];
+export type SharedLibraryStatus = components["schemas"]["SharedLibraryStatus"];
 
 /** The backend refused a request. The message is meant for the person. */
 export class ApiError extends Error {
@@ -32,8 +39,9 @@ export function setBackendUrl(url: string) {
   backendUrl = url;
 }
 
-export function audioUrl(sampleId: number): string {
-  return `${backendUrl}/api/samples/${String(sampleId)}/audio`;
+export function audioUrl(sampleId: number, semitones = 0): string {
+  const shift = semitones === 0 ? "" : `?semitones=${String(semitones)}`;
+  return `${backendUrl}/api/samples/${String(sampleId)}/audio${shift}`;
 }
 
 /**
@@ -64,6 +72,16 @@ export function correctSample(sampleId: number, correction: Correction) {
   });
 }
 
+/** Downloads the sound's file if it is only online. Its filepath is never empty afterwards. */
+export function fetchOriginal(sampleId: number) {
+  return fetchJson<SampleDetails>(`/api/samples/${String(sampleId)}/original`, { method: "POST" });
+}
+
+/** The backend keeps the preview of an online sound, so it plays at once after this. */
+export async function fetchAudio(sampleId: number): Promise<ArrayBuffer> {
+  return (await request(`/api/samples/${String(sampleId)}/audio`)).arrayBuffer();
+}
+
 export async function removeMissingSample(sampleId: number) {
   await request(`/api/samples/${String(sampleId)}`, { method: "DELETE" });
 }
@@ -77,6 +95,60 @@ export async function setFavorite(sampleId: number, favorite: boolean) {
 /** Remembers that the sound was dragged out of the app just now. */
 export async function recordDrag(sampleId: number) {
   await request(`/api/samples/${String(sampleId)}/drags`, { method: "POST" });
+}
+
+function postSelection(action: string, sampleIds: number[], values: object = {}) {
+  return request(`/api/selection/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sample_ids: sampleIds, ...values }),
+  });
+}
+
+export async function setFavorites(sampleIds: number[], favorite: boolean) {
+  await postSelection("favorite", sampleIds, { favorite });
+}
+
+export async function collectSamples(sampleIds: number[], collectionId: number) {
+  await postSelection("collect", sampleIds, { collection_id: collectionId });
+}
+
+/** Saves the same corrections for every sound, and returns the sounds as they are now. */
+export async function correctSamples(sampleIds: number[], correction: Correction) {
+  const response = await postSelection("correct", sampleIds, { correction });
+  return (await response.json()) as Sample[];
+}
+
+/** Remembers that these sounds were dragged out of the app together. */
+export async function recordDrags(sampleIds: number[]) {
+  await postSelection("drags", sampleIds);
+}
+
+/** Picks sounds that go together. `skip` are only used if there is nothing else. */
+export async function fetchNewKit(keep: number[], skip: number[], projectKey: string) {
+  const params = new URLSearchParams();
+  for (const id of keep) params.append("keep", String(id));
+  for (const id of skip) params.append("skip", String(id));
+  if (projectKey) params.set("project_key", projectKey);
+  const { pieces } = await fetchJson<components["schemas"]["Kit"]>(
+    `/api/kits/new?${params.toString()}`,
+  );
+  return pieces;
+}
+
+/** Gives the path of a copy with another tempo or pitch, for a project to keep. */
+export async function makeMatchedCopy(
+  sampleId: number,
+  { speed, semitones, tempo }: Match,
+  folder: string,
+): Promise<string> {
+  const path = `/api/samples/${String(sampleId)}/matched`;
+  const { filepath } = await fetchJson<{ filepath: string }>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ speed, semitones, tempo, folder }),
+  });
+  return filepath;
 }
 
 export function fetchCollections() {
@@ -134,6 +206,17 @@ export function fetchCredits(sampleId: number, signal: AbortSignal) {
   return fetchJson<Credit[]>(`/api/samples/${String(sampleId)}/credits`, { signal });
 }
 
+/** Opens a web form about a sound of the shared library in the browser. */
+export async function reportSample(sampleId: number) {
+  await request(`/api/samples/${String(sampleId)}/report`, { method: "POST" });
+}
+
+/** What a folder holds, or without a path, the folders of the library. */
+export function fetchFolders(path: string | null, signal: AbortSignal) {
+  const query = path === null ? "" : `?${new URLSearchParams({ path }).toString()}`;
+  return fetchJson<FolderPage>(`/api/folders${query}`, { signal });
+}
+
 export function fetchImports() {
   return fetchJson<Import[]>("/api/imports");
 }
@@ -150,6 +233,16 @@ export function stopImport(importId: number) {
   return fetchJson<Import>(`/api/imports/${String(importId)}/stop`, { method: "POST" });
 }
 
+/** What removing the folder from the library would do. */
+export function fetchRemoval(importId: number, signal: AbortSignal) {
+  return fetchJson<RemovalPreview>(`/api/imports/${String(importId)}/removal`, { signal });
+}
+
+/** Takes the folder out of the library. Its files stay. */
+export async function removeImport(importId: number) {
+  await request(`/api/imports/${String(importId)}`, { method: "DELETE" });
+}
+
 export function fetchFailures(importId: number) {
   return fetchJson<ImportFailure[]>(`/api/imports/${String(importId)}/failures`);
 }
@@ -164,6 +257,29 @@ export function pauseAnalysis() {
 
 export function resumeAnalysis() {
   return fetchJson<AnalysisStatus>("/api/analysis/resume", { method: "POST" });
+}
+
+export function fetchSharedLibrary() {
+  return fetchJson<SharedLibraryStatus>("/api/shared-library");
+}
+
+export function turnSharedLibrary(on: boolean) {
+  return fetchJson<SharedLibraryStatus>("/api/shared-library", { method: on ? "PUT" : "DELETE" });
+}
+
+export function fetchSharedMakers() {
+  return fetchJson<SharedMaker[]>("/api/shared-library/makers");
+}
+
+/** The web pages for feedback, with the versions filled in. */
+export function fetchFeedbackLinks(version: string) {
+  return fetchJson<FeedbackLinks>(`/api/feedback?${new URLSearchParams({ version }).toString()}`);
+}
+
+/** Opens one of the pages in the browser. */
+export async function openFeedbackPage(page: "form" | "github", version: string) {
+  const query = new URLSearchParams({ version }).toString();
+  await request(`/api/feedback/${page}?${query}`, { method: "POST" });
 }
 
 /** The folder that collections were copied to last. */

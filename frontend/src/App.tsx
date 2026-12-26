@@ -6,32 +6,41 @@ import { AnalysisBar } from "./analysis/AnalysisBar";
 import { useAnalysis } from "./analysis/useAnalysis";
 import { CollectionBar } from "./collections/CollectionBar";
 import { useCollections } from "./collections/useCollections";
+import { FolderBar } from "./folders/FolderBar";
 import { startChosen } from "./imports/ImportPanel";
 import { ImportProgress } from "./imports/ImportProgress";
 import { useFolderDrop } from "./imports/useFolderDrop";
 import { useImports } from "./imports/useImports";
+import { KitMaker } from "./kit/KitMaker";
+import { useKit } from "./kit/useKit";
+import { KitMakerButton } from "./KitMakerButton";
 import { MissingNotice } from "./missing/MissingNotice";
 import { useMissingCount } from "./missing/useMissingCount";
 import { ProjectSentence } from "./project/ProjectSentence";
-import { projectBpm } from "./project/useProject";
-import { filtersInUse, NO_FILTERS, toQuery } from "./samples/filters";
+import { focusProjectBpm, projectBpm } from "./project/useProject";
+import { filtersInUse, isRanked, NO_FILTERS, toQuery } from "./samples/filters";
 import { FilterSentence } from "./samples/FilterSentence";
 import { KindList } from "./samples/KindList";
 import { NoMatches } from "./samples/NoMatches";
 import { PlacePicker } from "./samples/PlacePicker";
-import { SampleList } from "./samples/SampleList";
+import { type ListPlace, SampleList } from "./samples/SampleList";
 import { SimilarTo } from "./samples/SimilarTo";
 import { SearchBox } from "./samples/SearchBox";
+import { SortChoice } from "./samples/SortChoice";
 import { useCounts } from "./samples/useCounts";
 import { useFilters } from "./samples/useFilters";
 import { EmptyLibrary, NotOpened, Opening } from "./Screens";
 import { Settings } from "./settings/Settings";
+import { SettingsButton } from "./SettingsButton";
+import { SharedProgress } from "./shared/SharedProgress";
+import { type SharedLibrary, useSharedLibrary } from "./shared/useSharedLibrary";
 import { SmallWindowButton } from "./SmallWindowButton";
 import { UpdateNotice } from "./UpdateNotice";
 
 export function App() {
   const folders = useImports();
   const { imports, error, refresh, problem, run } = folders;
+  const shared = useSharedLibrary();
   const dropping = useFolderDrop((paths) => {
     void run(() => {
       const [folder, another] = paths;
@@ -41,14 +50,18 @@ export function App() {
   });
 
   let content;
-  if (imports === null) {
+  if (imports === null || shared.status === null) {
     content = error ? <NotOpened error={error} onRetry={() => void refresh()} /> : <Opening />;
-  } else if (imports.length === 0) {
+  } else if (imports.length === 0 && ["off", "failed"].includes(shared.status.state)) {
     content = (
-      <EmptyLibrary problem={problem} onChoose={(choice) => void run(() => startChosen(choice))} />
+      <EmptyLibrary
+        problem={problem ?? shared.problem}
+        onUseShared={() => void shared.turn(true)}
+        onChoose={(choice) => void run(() => startChosen(choice))}
+      />
     );
   } else {
-    content = <Library {...folders} imports={imports} />;
+    content = <Library {...folders} imports={imports} shared={shared} />;
   }
   return (
     <>
@@ -64,12 +77,17 @@ export function App() {
 
 interface LibraryProps extends Omit<ReturnType<typeof useImports>, "refresh"> {
   imports: Import[];
+  shared: SharedLibrary;
 }
 
-function Library({ imports, running, error, problem, run, started }: LibraryProps) {
+function Library({ imports, shared, running, error, problem, run, started }: LibraryProps) {
   const { filters, settled, change, findSimilar, setFilters, changeProject } = useFilters();
   const query = toQuery(settled);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [kitOpen, setKitOpen] = useState(false);
+  // Only set while the settings or the kit maker are open instead of the list.
+  const [listPlace, setListPlace] = useState<(ListPlace & { list: string }) | null>(null);
+  const kit = useKit(filters.project.key);
   const [updateChecks, setUpdateChecks] = useState(0);
 
   // Changes when the backend found sounds by itself, or found that some are gone.
@@ -83,7 +101,14 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
   const hasNewSounds = imports.some((item) => item.status === "running" && item.files_added > 0);
   const libraryVersion = [started, running, hasNewSounds, removed].join("/");
   // With this, the list keeps its place. A new libraryVersion starts it again.
-  const soundsVersion = `${found}/${String(tagging.analysis?.analyzed ?? 0)}`;
+  const online = shared.status?.sounds ?? 0;
+  const soundsVersion = [
+    found,
+    tagging.analysis?.analyzed ?? 0,
+    // Not each time that some were added, because there are thousands.
+    shared.status?.state,
+    online > 0,
+  ].join("/");
   // The sidebar shows what every kind would give, so the picked kind is left out.
   const { counts, tags } = useCounts(
     toQuery({
@@ -91,11 +116,13 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
       kind: null,
       description: null,
       similar: null,
+      sort: "",
       search: settled.description ? "" : settled.search,
     }),
     `${libraryVersion}/${soundsVersion}/${String(changes)}`,
   );
 
+  const listKey = `${libraryVersion}/${query}`;
   const missing = useMissingCount(`${libraryVersion}/${found}`);
   const collected = useCollections(libraryVersion);
   const { place } = filters;
@@ -114,26 +141,32 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
       <KindList
         counts={counts}
         type={settled.type}
-        // The settings are open instead of a kind.
-        picked={settingsOpen ? undefined : filters.kind}
+        // The settings or the kit maker are open instead of a kind.
+        picked={settingsOpen || kitOpen ? undefined : filters.kind}
         onPick={(kind) => {
           change({ kind });
           setSettingsOpen(false);
+          setKitOpen(false);
         }}
       />
       <div className="mt-3 flex flex-col gap-2">
         <UpdateNotice checks={updateChecks} />
-        {/* A new key looks at the hotkey again, which may have been changed in the settings. */}
-        {isTauri() && <SmallWindowButton key={String(settingsOpen)} />}
-        <button
-          aria-pressed={settingsOpen}
+        <KitMakerButton
+          open={kitOpen && !settingsOpen}
           onClick={() => {
-            setSettingsOpen(!settingsOpen);
+            setKitOpen(settingsOpen || !kitOpen);
+            setSettingsOpen(false);
           }}
-          className={`h-9 rounded-lg hover:bg-selected ${settingsOpen ? "bg-selected" : "bg-raised"}`}
-        >
-          Settings
-        </button>
+        />
+        <div className="flex items-start gap-2">
+          <SettingsButton
+            open={settingsOpen}
+            onClick={() => {
+              setSettingsOpen(!settingsOpen);
+            }}
+          />
+          {isTauri() && <SmallWindowButton />}
+        </div>
         {failed > 0 && !running && (
           <p className="px-3 text-sm text-amber-400">
             {failed === 1 ? "1 file" : `${failed.toLocaleString("en")} files`} could not be added.
@@ -151,6 +184,8 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
         {sidebar}
         <Settings
           imports={imports}
+          shared={shared}
+          tagging={tagging}
           running={running}
           problem={error ?? problem}
           onRun={run}
@@ -159,6 +194,21 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
           }}
           onClose={() => {
             setSettingsOpen(false);
+          }}
+        />
+      </div>
+    );
+  }
+  if (kitOpen) {
+    return (
+      <div className="flex h-screen">
+        {sidebar}
+        <KitMaker
+          kit={kit}
+          project={filters.project}
+          onProject={changeProject}
+          onClose={() => {
+            setKitOpen(false);
           }}
         />
       </div>
@@ -173,12 +223,23 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
             <SearchBox filters={filters} onChange={change} />
             <PlacePicker
               view={place.view}
+              hasOnline={online > 0}
               onPick={(view) => {
                 if (view === "collections") pickCollection(collected.collections?.[0]?.id ?? null);
+                else if (view === "folders") change({ place: { view, path: null } });
                 else change({ place: { view } });
               }}
             />
           </div>
+          {place.view === "folders" && (
+            <FolderBar
+              path={place.path}
+              onPick={(path) => {
+                change({ place: { view: "folders", path } });
+              }}
+              version={`${libraryVersion}/${found}`}
+            />
+          )}
           {place.view === "collections" && collected.collections && (
             <CollectionBar
               collections={collected.collections}
@@ -192,7 +253,7 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
             {filtersInUse(filters).length > 0 && (
               <button
                 onClick={() => {
-                  setFilters({ ...NO_FILTERS, place });
+                  setFilters({ ...NO_FILTERS, place, sort: filters.sort, seed: filters.seed });
                 }}
                 className="shrink-0 underline"
               >
@@ -239,7 +300,17 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
           }}
           onChoose={(choice) => void run(() => startChosen(choice))}
         />
+        <SharedProgress status={shared.status} />
         <AnalysisBar analysis={tagging.analysis} error={tagging.error} onChange={tagging.update} />
+        {/* On the line that says how many sounds there are. It is not part of the list, which starts
+            again when the order changes, so that the keyboard can go on choosing. */}
+        {!isRanked(filters) && !(place.view === "collections" && place.id === null) && (
+          <div className="relative z-1 h-0">
+            <div className="absolute top-1 right-5 flex items-center gap-1.5 bg-window text-sm">
+              <SortChoice filters={filters} onChange={change} />
+            </div>
+          </div>
+        )}
         {/* A new key starts a fresh list: for each search or filter, when an import starts, when it
             has found its first sounds, and when it ends. Old answers are then never shown. */}
         {place.view === "collections" && place.id === null ? (
@@ -248,20 +319,34 @@ function Library({ imports, running, error, problem, run, started }: LibraryProp
           </p>
         ) : (
           <SampleList
-            key={`${libraryVersion}/${query}`}
+            key={listKey}
+            // Another list, such as after picking a kind in the sidebar, starts at its top.
+            start={listPlace?.list === listKey ? listPlace : null}
+            onPlace={(place) => {
+              setListPlace(place && { ...place, list: listKey });
+            }}
             filters={query}
             projectBpm={projectBpm(filters.project)}
+            projectKey={filters.project.key}
             version={soundsVersion}
             onChanged={() => {
               setChanges((count) => count + 1);
             }}
             onFindSimilar={findSimilar}
+            onSetBpm={focusProjectBpm}
             editing={{
               tags,
               collections: collected.collections ?? [],
               onCollect: async () => {
                 await collected.refresh();
                 setChanges((count) => count + 1);
+              },
+              onShowFolder: (path) => {
+                setFilters({ ...NO_FILTERS, place: { view: "folders", path } });
+              },
+              onMakeKit: (sample) => {
+                void kit.startFrom(sample);
+                setKitOpen(true);
               },
               onRemoved: () => {
                 setRemoved((count) => count + 1);

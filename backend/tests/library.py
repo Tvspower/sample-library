@@ -1,5 +1,6 @@
 """Puts sounds straight into the database, for tests that need no audio files."""
 
+import hashlib
 import sqlite3
 
 
@@ -15,7 +16,7 @@ def add_sound(
     with library:
         sample_id = library.execute(
             "INSERT INTO samples (sha256, filename, duration_ms, file_size) VALUES (?, ?, 500, 1)",
-            (name.encode().hex().ljust(64, "0")[:64], name),
+            (hashlib.sha256(name.encode()).hexdigest(), name),
         ).lastrowid
         library.execute(
             "INSERT INTO sample_locations (sample_id, filepath) VALUES (?, ?)", (sample_id, name)

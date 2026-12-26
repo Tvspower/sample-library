@@ -34,6 +34,8 @@ def read_progress(connection: sqlite3.Connection) -> Progress:
             coalesce(sum(status = 'analyzed' AND {IS_WAITING}), 0) AS outdated,
             coalesce(sum(status = 'failed'), 0) AS failed
         FROM samples
+        -- Sounds that are only online are tagged already.
+        WHERE EXISTS (SELECT 1 FROM sample_locations WHERE sample_id = samples.id)
         """,  # noqa: S608
         {"version": ANALYSIS_VERSION},
     ).fetchone()
@@ -46,6 +48,11 @@ def next_waiting(connection: sqlite3.Connection, after_id: int, limit: int) -> l
         {"after": after_id, "limit": limit, "version": ANALYSIS_VERSION},
     )
     return [row["id"] for row in rows]
+
+
+def is_in_library(connection: sqlite3.Connection, sample_id: int) -> bool:
+    row = connection.execute("SELECT 1 FROM samples WHERE id = ?", (sample_id,)).fetchone()
+    return row is not None
 
 
 def imported_folder(connection: sqlite3.Connection, path: Path) -> Path:
@@ -115,6 +122,7 @@ def find_earlier_analysis(connection: sqlite3.Connection, sample_id: int) -> Ear
             key_root, key_mode, key_confidence
         FROM analysis JOIN embeddings USING (sample_id)
         WHERE sample_id = ? AND analysis_version = ? AND model_id = ?
+            AND length(vector) = 2048 -- not one of the shared library, which are rounded
         """,
         (sample_id, SAME_AUDIO_VERSION, MODEL_ID),
     ).fetchone()

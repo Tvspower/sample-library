@@ -2,10 +2,17 @@
 // Needs WebView2's debugging port, see .github/workflows/windows-app.yml.
 // Run on a throwaway machine: node check.mjs <app folder> <folder of sounds> <screenshot folder>
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { printStartTimes } from "./steps.mjs";
+import {
+  dragElement,
+  dragRowOf,
+  makeRoomForDragging,
+  notePlays,
+  printStartTimes,
+  soundPlays,
+} from "./steps.mjs";
 import { connect } from "./window.mjs";
 
 const [appFolder, soundFolder, screenshotFolder] = process.argv.slice(2);
@@ -16,9 +23,18 @@ addLongPaths();
 const sounds = readdirSync(soundFolder, { recursive: true })
   .map((name) => path.join(soundFolder, name))
   .filter((file) => path.extname(file) && file.length <= LONGEST_PATH)
-  .sort((a, b) => (path.basename(a) < path.basename(b) ? -1 : 1));
+  // As in the app, the ones whose names say no kind come last.
+  .sort((a, b) => hasNoKind(a) - hasNoKind(b) || (path.basename(a) < path.basename(b) ? -1 : 1));
+// In a folder of its own, because sounds from several packs can be dragged together.
+const otherSound = path.join(`${soundFolder} 2`, "From Another Pack.wav");
+mkdirSync(path.dirname(otherSound));
+writeSound(otherSound, 3);
 const allSounds = `${sounds.length} sounds`;
 mkdirSync(screenshotFolder, { recursive: true });
+
+function hasNoKind(file) {
+  return /^(Long Path|Том)/.test(path.basename(file));
+}
 
 /** Adds one sound with the longest path most Windows programs can open, and one beyond that. */
 function addLongPaths() {
@@ -71,6 +87,17 @@ function titleInFront() {
     [void][Native.Title]::GetWindowText([Native.Title]::GetForegroundWindow(), $text, 200)
     $text.ToString()`;
   return execFileSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" }).trim();
+}
+
+/** Unlike a sound that ends by itself, stopping one calls this. */
+async function noteStops(window) {
+  await window.evaluate(`{
+    const { pause } = HTMLMediaElement.prototype;
+    HTMLMediaElement.prototype.pause = function () {
+      document.body.dataset.stopped = "yes";
+      pause.call(this);
+    };
+  }`);
 }
 
 function backendIsRunning() {
@@ -149,23 +176,84 @@ async function waitFor(what, check, seconds = 40) {
   throw new Error(`Timed out waiting for ${what}`);
 }
 
-const dragScript = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(import.meta.dirname, "drag.ps1")];
+const dragRow = (index, ...options) => dragRowOf(window, app, screenshotFolder, index, ...options);
 
-/** Drags a row onto another window. Returns the path of the file that landed, or null. */
-async function dragRow(index, ...options) {
-  const { x, y } = await window.evaluate(`(() => {
-    const row = document.querySelectorAll("[role=option]")[${index}];
-    row.scrollIntoView({ block: "nearest" });
-    const { left, top, height } = row.getBoundingClientRect();
-    return { x: Math.round(left + 40), y: Math.round(top + height / 2) };
-  })()`);
-  const dropLog = path.join(screenshotFolder, "dropped.txt");
-  execFileSync(
-    "powershell",
-    [...dragScript, "-AppId", app.pid, "-X", x, "-Y", y, "-DropLog", dropLog, ...options],
-    { stdio: "inherit" },
+/** Makes the next drag of a row take these files instead, whatever the row is. */
+function dragInstead(files) {
+  return window.evaluate(`addEventListener("pointerdown", (press) => {
+    press.stopPropagation();
+    addEventListener("pointermove", (event) => {
+      event.stopPropagation();
+      const { invoke, transformCallback } = __TAURI_INTERNALS__;
+      invoke("plugin:drag|start_drag", {
+        item: ${JSON.stringify(files)},
+        image: document.createElement("canvas").toDataURL("image/png"),
+        onEvent: "__CHANNEL__:" + transformCallback(() => {}),
+      });
+    }, { capture: true, once: true });
+  }, { capture: true, once: true })`);
+}
+
+/** Makes a kit of four sounds in different formats, plays it and drags it out. */
+async function checkKit() {
+  // Tagging is off here, so the sounds are given their kinds by hand.
+  const kinds = {
+    "Kick Deep.wav": ["Drums", "Kick"],
+    "Snare Dusty.flac": ["Drums", "Snare"],
+    "HiHat Closed.wav": ["Drums", "Hi-Hat"],
+    "Bass Loop 120bpm Am.mp3": ["Bass", "Synth Bass"],
+  };
+  const files = Object.keys(kinds);
+  // Its name makes it a second kick, and the app is free to pick either one.
+  kinds["Café Kick.wav"] = ["Drums", "Percussion"];
+  await window.evaluate(`(async () => {
+    const { origin } = new URL(performance.getEntriesByType("resource")
+      .find(({ name }) => name.includes("/api/")).name);
+    const { items } = await (await fetch(origin + "/api/samples")).json();
+    for (const [filename, [category, sub_category]] of Object.entries(${JSON.stringify(kinds)})) {
+      const { id } = items.find((item) => item.filename === filename);
+      await fetch(origin + "/api/samples/" + id, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category, sub_category, sample_type: "one_shot" }),
+      });
+    }
+    document.body.dataset.kindsSaved = "yes";
+  })(); true`);
+  await waitFor("the kinds to be saved", () => window.evaluate(`document.body.dataset.kindsSaved === "yes"`));
+
+  await window.click("Kit maker");
+  await waitFor("a kit of these sounds", async () => {
+    const shown = await Promise.all(files.map((file) => window.shows(file)));
+    return shown.every(Boolean);
+  });
+  // Shows that WebView2 can read all of these formats, and that the beat is not silent.
+  await window.evaluate(`{
+    const { startRendering } = OfflineAudioContext.prototype;
+    OfflineAudioContext.prototype.startRendering = async function () {
+      const audio = await startRendering.call(this);
+      if (audio.getChannelData(0).some((value) => value > 0.1)) document.body.dataset.beat = "yes";
+      return audio;
+    };
+    document.querySelector("[aria-label='Play the kit']").click();
+  }`);
+  await waitFor("the kit to play", () =>
+    window.evaluate(`document.body.dataset.beat === "yes" &&
+      document.querySelector("[aria-label='Stop the kit']") !== null`),
   );
-  return existsSync(dropLog) ? readFileSync(dropLog, "utf8").replace("\ufeff", "").trim() : null;
+  await window.screenshot(path.join(screenshotFolder, "7-kit.png"));
+
+  const expected = files.map((file) => path.join(soundFolder, file));
+  const landed = (await dragElement(window, app, screenshotFolder, "footer [draggable]"))?.split(/\r?\n/);
+  if (landed?.join() !== expected.join()) throw new Error(`Dragging the kit gave ${landed}`);
+  if (await window.evaluate(`document.querySelector("[aria-label='Stop the kit']") !== null`)) {
+    throw new Error("Dragging the kit did not stop it");
+  }
+  await window.click("Close");
+  await waitFor("the sounds after closing the kit maker", () =>
+    window.evaluate(`document.querySelector("[role=option] [title]") !== null`),
+  );
+  console.log("ok: a kit is made, played and dragged into another window");
 }
 
 /** The folders where Windows programs usually leave their files. */
@@ -176,8 +264,75 @@ function userFolders() {
 
 /** Opens the panel or list behind a button, once the button is there. */
 async function clickWhenShown(text) {
-  await waitFor(`the button "${text}"`, () => window.shows(text));
+  await waitFor(`the button "${text}"`, () =>
+    window.evaluate(`[...document.querySelectorAll("button")]
+      .some((button) => button.innerText === ${JSON.stringify(text)})`),
+  );
   await window.click(text);
+}
+
+/** Sets the project that loops are matched to, as another window of the app would. */
+function setProject(bpm, key) {
+  return window.evaluate(`localStorage.setItem("project BPM", "${bpm}");
+    localStorage.setItem("project key", "${key}");
+    window.dispatchEvent(new StorageEvent("storage"))`);
+}
+
+/** Chooses between originals and copies for loops, as another window of the app would. */
+function setMatching(on) {
+  return window.evaluate(`localStorage.setItem("match loops", "${on}");
+    window.dispatchEvent(new StorageEvent("storage"))`);
+}
+
+/** Whether a WAV file ends with the part that FL Studio reads the tempo from. */
+function carriesTempo(file) {
+  return readFileSync(file).subarray(-32).toString("latin1").startsWith("acid");
+}
+
+/** Drags the first sound as a loop of 120 BPM in A minor, into a project with another tempo and key. */
+async function dragMatchedLoop() {
+  const original = readFileSync(sounds[0]);
+  await window.evaluate(`(async () => {
+    const { origin } = new URL(performance.getEntriesByType("resource").find(({ name }) => name.includes("/api/samples")).name);
+    const { items } = await (await fetch(origin + "/api/samples")).json();
+    const { id } = items.find(({ filename }) => filename === ${JSON.stringify(path.basename(sounds[0]))});
+    await fetch(origin + "/api/samples/" + id, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sample_type: "loop", bpm: 120, key: "A minor" }),
+    });
+    document.body.dataset.loopSaved = "yes";
+  })()`);
+  await waitFor("the tags to be saved", () => window.evaluate(`document.body.dataset.loopSaved === "yes"`));
+  await setProject("140", "C minor");
+  // Loads the changed sound, which was dragged last and so comes first here.
+  await window.click("Recently used");
+  await waitFor("the loop's new tags", () =>
+    window.evaluate(`document.querySelector("[role=option]")?.innerText.includes("A min")`),
+  );
+  await window.press("ArrowDown");
+  await waitFor("the button for the copy", () => window.shows("at 140 BPM, +3 semitones"));
+  await window.screenshot(path.join(screenshotFolder, "8-matched.png"));
+  // The filters for the project and this button leave no room for a row in this small a window.
+  const copy = await dragElement(window, app, screenshotFolder, "[aria-label='Selected sound'] [draggable]");
+  const name = `${path.parse(sounds[0]).name} - 140 BPM - Cm.wav`;
+  if (!copy?.includes("Matched by Klank") || path.basename(copy) !== name) {
+    throw new Error(`Dragging a loop into a project gave ${copy}`);
+  }
+  if (!carriesTempo(copy)) throw new Error("The copy does not carry its tempo");
+  if (!readFileSync(sounds[0]).equals(original)) throw new Error("The original changed");
+  await setProject("", "");
+  await waitFor("the hint about the project's BPM", () => window.shows("Set your project's BPM"));
+  const own = await dragElement(window, app, screenshotFolder, "[aria-label='Selected sound'] [draggable]");
+  if (!own || path.basename(own) !== `${path.parse(sounds[0]).name} - 120 BPM.wav` || !carriesTempo(own)) {
+    throw new Error(`Dragging a loop without a project's BPM gave ${own}`);
+  }
+  await window.click("All sounds");
+  await waitFor("all sounds after the matched drag", () =>
+    window.evaluate(`document.querySelectorAll("[role=option] [title]")[1]?.innerText === ${JSON.stringify(path.basename(sounds[1]))}`),
+  );
+  await window.press("ArrowDown");
+  return copy;
 }
 
 /** Copies the selected sound to the FL Studio folder, through a new collection. */
@@ -212,7 +367,7 @@ const before = new Set(userFolders());
 let app = startApp();
 let window = await connect();
 try {
-  await waitFor("the empty library", () => window.shows("Add your first folder of sounds"));
+  await waitFor("the empty library", () => window.shows("Where should your sounds come from?"));
   printStartTimes(appFolder);
 
   await window.click("Choose a folder");
@@ -242,14 +397,15 @@ try {
   await waitFor("the rows", () => window.evaluate(`document.querySelector("[role=option] [title]") !== null`));
   console.log("ok: a path that is too long is listed with the reason");
 
+  await notePlays(window);
   for (const position of sounds.keys()) {
     await window.press("ArrowDown");
-    await waitFor(`${sounds[position]} to play`, () =>
+    await waitFor(`${sounds[position]} to be selected`, () =>
       window.evaluate(`
         document.querySelector("[aria-selected=true]")?.parentElement.style.transform ===
-          "translateY(${position * 42}px)" &&
-        parseFloat(document.querySelector("[aria-selected=true] .bg-white").style.left) > 0`),
+          "translateY(${position * 42}px)"`),
     );
+    await waitFor(`${sounds[position]} to play`, () => soundPlays(window));
   }
   console.log("ok: played every sound with the keyboard");
   await window.screenshot(path.join(screenshotFolder, "2-playing.png"));
@@ -264,8 +420,10 @@ try {
     })()`),
   );
   // Before any row is measured, because the filters wrap in a narrower window and push the rows down.
-  execFileSync("powershell", [...dragScript, "-AppId", app.pid, "-Place"], { stdio: "inherit" });
+  makeRoomForDragging(app);
   await sleep(1000);
+  // The names of some loops say their BPM, so they would land as copies.
+  await setMatching(false);
   for (const [index, file] of sounds.entries()) {
     const landed = await dragRow(index);
     if (landed !== file) throw new Error(`Dragging ${file} gave ${landed}`);
@@ -274,6 +432,13 @@ try {
   if ((await dragRow(0, "-Cancel")) !== null) throw new Error("Esc did not cancel the drag");
   if ((await dragRow(0)) === null) throw new Error("Dragging after Esc did not work");
   console.log("ok: Esc cancels a drag, and the next one works");
+  const together = [sounds[0], otherSound];
+  await dragInstead(together);
+  const landedTogether = (await dragRow(0))?.split(/\r?\n/);
+  if (landedTogether?.join() !== together.join()) {
+    throw new Error(`Dragging ${together} gave ${landedTogether}`);
+  }
+  console.log("ok: files from two folders can be dragged together");
   await waitFor("every finished drag, but not the cancelled one, to be remembered", () =>
     window.evaluate(`performance.getEntriesByType("resource")
       .filter(({ name, responseStatus }) => name.endsWith("/drags") && responseStatus === 204)
@@ -292,14 +457,28 @@ try {
   await waitFor("all sounds", () =>
     window.evaluate(`document.querySelector("[role=status]").innerText === "${allSounds}"`),
   );
+  await window.evaluate(`document.body.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true }))`);
+  await waitFor("all sounds to be selected", () => window.shows(`${allSounds} selected`));
+  await window.screenshot(path.join(screenshotFolder, "6-several-selected.png"));
+  const landedAll = (await dragRow(0))?.split(/\r?\n/);
+  if (landedAll?.join() !== sounds.join()) throw new Error(`Dragging every sound gave ${landedAll}`);
+  console.log("ok: selected sounds are dragged together");
+  await window.press("Escape");
   await window.press("ArrowDown");
   console.log("ok: finished drags are remembered as recently used");
+  await setMatching(true);
+  console.log("ok: dragged a copy that fits the project:", await dragMatchedLoop());
+  await setMatching(false);
+  await checkKit();
+  await window.press("ArrowDown");
 
   const otherProgram = spawn("notepad.exe");
   await waitFor("another program to come in front", () => !appIsInFront());
   sendKeys("^+ ");
   await waitFor("the hotkey to bring the small window in front", appIsInFront);
   const fullWindow = window;
+  await noteStops(fullWindow);
   window = await connect({ small: true });
   await waitFor("the sounds in the small window", () => window.shows(allSounds));
   await waitFor("the cursor in the search box", () =>
@@ -309,17 +488,21 @@ try {
   await waitFor("the typed search", () => window.shows("1 sound\n"));
   sendKeys("^a{BACKSPACE}");
   await waitFor("all sounds in the small window again", () => window.shows(allSounds));
+  // No sound is selected yet, so pressing this one opens the bar at the bottom, right over it.
+  const lastVisible = await window.evaluate(`(() => {
+    const { bottom } = document.querySelector("[role=listbox]").getBoundingClientRect();
+    return [...document.querySelectorAll("[role=option]")]
+      .findLastIndex((row) => row.getBoundingClientRect().bottom <= bottom);
+  })()`);
+  const fromBelow = await dragRow(lastVisible);
+  if (fromBelow !== sounds[lastVisible]) throw new Error(`Dragging the last visible row gave ${fromBelow}`);
   await window.press("ArrowDown");
   await waitFor("the first sound in the small window", () => window.shows("Find similar"));
+  await waitFor("the small window to stop the sound in the full one", () =>
+    fullWindow.evaluate(`document.body.dataset.stopped === "yes"`),
+  );
   await window.screenshot(path.join(screenshotFolder, "3-small.png"));
-  // Unlike a sound that ends by itself, stopping one calls this.
-  await window.evaluate(`{
-    const { pause } = HTMLMediaElement.prototype;
-    HTMLMediaElement.prototype.pause = function () {
-      document.body.dataset.stopped = "yes";
-      pause.call(this);
-    };
-  }`);
+  await noteStops(window);
   const smallWindow = window;
   const landed = await dragRow(0);
   if (landed !== sounds[0]) throw new Error(`Dragging from the small window gave ${landed}`);

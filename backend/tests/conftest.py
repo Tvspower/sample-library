@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from app.analysis.by_name import NameSorter
 from app.db.database import connect, migrate
 from app.main import app
 from app.settings import database_path
@@ -22,6 +23,8 @@ def database(tmp_path: Path) -> Iterator[sqlite3.Connection]:
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setenv("SAMPLE_LIBRARY_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SAMPLE_LIBRARY_ANALYSIS", "off")
+    # It reads the files a moment after an import. Windows cannot delete a file that is being read.
+    monkeypatch.setattr(NameSorter, "sounds_added", lambda _: None)
     with TestClient(app, base_url="http://127.0.0.1") as test_client:
         yield test_client
 

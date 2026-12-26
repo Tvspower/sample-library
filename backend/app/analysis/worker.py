@@ -1,27 +1,22 @@
-"""Analyzes every waiting sound, in a process of its own. Started by AnalysisRunner.
+"""Analyzes every waiting sound. Runs in the process that start_worker.py describes."""
 
-Each line it prints is a report for the app. If the app is gone, printing fails and this ends too.
-"""
-
-import json
 import logging
 import os
 import sqlite3
-import sys
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
 from pathlib import Path
-from urllib.error import URLError
 
 from app.analysis.analyze import Tagger, analyze_sound, tag_again
 from app.analysis.audio import Audio
 from app.analysis.classify import Classifier, Guess, Vectors
-from app.analysis.model_files import CLAP_FILES, download_model
 from app.analysis.results import Analysis, Tags
+from app.analysis.runner import report
 from app.db.analysis import (
     find_earlier_analysis,
     imported_folder,
+    is_in_library,
     next_waiting,
     save_analysis,
     save_failure,
@@ -40,19 +35,7 @@ Classify = Callable[[Vectors], Guess]
 logger = logging.getLogger(__name__)
 
 
-class NoConnectionError(Exception):
-    pass
-
-
 def main(database: Path, models: Path) -> None:
-    try:
-        download_model(
-            models, CLAP_FILES, lambda done, total: _report(downloaded=done, total=total)
-        )
-    except (URLError, ConnectionError, TimeoutError) as error:
-        raise NoConnectionError(
-            "The AI model could not be downloaded. Check your internet connection."
-        ) from error
     with closing(connect(database)) as connection:
         analyze_waiting(connection, *_load_tagger(models))
 
@@ -65,7 +48,10 @@ def analyze_waiting(connection: sqlite3.Connection, tag: Tagger, classify: Class
             results = _analyze_batch(connection, batch, tag, classify, pool)
             # Saved together after the slow part, so the database is never locked for long.
             with connection:
+                connection.execute("BEGIN IMMEDIATE")
                 for sample_id, result in results.items():
+                    if not is_in_library(connection, sample_id):
+                        continue  # The user removed its folder in the meantime.
                     if isinstance(result, Analysis):
                         save_analysis(connection, sample_id, result)
                     elif isinstance(result, Tags):
@@ -101,7 +87,7 @@ def _analyze_batch(
                     continue
             jobs[pool.submit(_analyze, path, folder, tags, tag)] = sample_id
     for job in as_completed(jobs):
-        _report()
+        report()
         result = job.result()
         if result is not None:
             results[jobs[job]] = result
@@ -132,16 +118,3 @@ def _load_tagger(models: Path) -> tuple[Tagger, Classify]:
         return vector, classifier.classify(vector)
 
     return tag, classifier.classify
-
-
-def _report(**values: int | str) -> None:
-    print(json.dumps(values), flush=True)
-
-
-if __name__ == "__main__":
-    try:
-        main(Path(sys.argv[1]), Path(sys.argv[2]))
-    except Exception as error:
-        logger.exception("The analysis stopped")
-        _report(error=str(error) or type(error).__name__)
-        sys.exit(1)

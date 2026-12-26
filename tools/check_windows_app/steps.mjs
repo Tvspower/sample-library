@@ -1,6 +1,6 @@
 // Steps that several checks of the app share.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -57,4 +57,73 @@ export async function importSounds(backend, data, soundFolder) {
   await waitFor("the import", async () => (await (await fetch(imports)).json())[0].status === "finished");
   server.stdin.end();
   await waitFor("the backend to close", () => server.exitCode !== null);
+}
+
+/** Has to come before the first sound, for `soundPlays`. */
+export async function notePlays(window) {
+  await window.evaluate(`{
+    const { play } = HTMLMediaElement.prototype;
+    HTMLMediaElement.prototype.play = function () {
+      globalThis.lastPlayed = this;
+      return play.call(this);
+    };
+  }`);
+}
+
+/** Whether a sound got past its start since the last time. It may be over already, as some are short. */
+export function soundPlays(window) {
+  return window.evaluate(`{
+    const plays = globalThis.lastPlayed?.currentTime > 0;
+    // The next sound has to start by itself.
+    if (plays) globalThis.lastPlayed = undefined;
+    plays;
+  }`);
+}
+
+const dragScript = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(import.meta.dirname, "drag.ps1")];
+
+/** Puts the app's window beside the place where files are dropped. */
+export function makeRoomForDragging(app) {
+  execFileSync("powershell", [...dragScript, "-AppId", app.pid, "-Place"], { stdio: "inherit" });
+}
+
+export function dragRowOf(window, app, folder, index, ...options) {
+  return dragElement(window, app, folder, "[role=option]", index, ...options);
+}
+
+/** Drags an element onto another window. Returns the paths of the files that landed, one per line, or null. */
+export async function dragElement(window, app, folder, selector, index = 0, ...options) {
+  const { x, y } = await window.evaluate(`(() => {
+    const element = document.querySelectorAll("${selector}")[${index}];
+    element.scrollIntoView({ block: "nearest" });
+    const { left, top, height } = element.getBoundingClientRect();
+    return { x: Math.round(left + 40), y: Math.round(top + height / 2) };
+  })()`);
+  await window.evaluate(`(() => {
+    if (!globalThis.mouseLog) {
+      const note = (event) => {
+        const where = event.target?.innerText?.slice(0, 40).replaceAll("\\n", " ");
+        const at = Math.round(event.timeStamp);
+        mouseLog.push([at, event.type, event.buttons, event.clientX, event.clientY, where].join(" "));
+      };
+      for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
+        addEventListener(type, note, true);
+      }
+    }
+    globalThis.mouseLog = [];
+  })()`);
+  const dropLog = path.join(folder, "dropped.txt");
+  execFileSync(
+    "powershell",
+    [...dragScript, "-AppId", app.pid, "-X", x, "-Y", y, "-DropLog", dropLog, ...options],
+    { stdio: "inherit" },
+  );
+  console.log("The last the window saw of the mouse:", await window.evaluate("mouseLog.at(-1)"));
+  console.log("The press:", await window.evaluate(`mouseLog.find((line) => line.includes("pointerdown"))`));
+  if (existsSync(dropLog)) return readFileSync(dropLog, "utf8").replace("\ufeff", "").trim();
+  // A drag seldom lands nothing, and this is what tells whose fault it is.
+  if (!options.includes("-Cancel")) {
+    console.log(`Pressed at ${x}, ${y}. The window saw:`, await window.evaluate("mouseLog.slice(0, 60)"));
+  }
+  return null;
 }

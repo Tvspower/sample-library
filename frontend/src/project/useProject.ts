@@ -41,6 +41,11 @@ function load(): Project {
   return { bpm: localStorage.getItem(BPM) ?? "", key: localStorage.getItem(KEY) ?? "" };
 }
 
+/** Puts the cursor in the field for the project's BPM. */
+export function focusProjectBpm() {
+  document.querySelector<HTMLInputElement>("[aria-label='Project BPM']")?.focus();
+}
+
 /** The BPM as a number, or null when nothing usable was typed. */
 export function projectBpm({ bpm }: Project): number | null {
   const number = Number(bpm);

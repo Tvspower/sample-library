@@ -160,3 +160,41 @@ The owner compared it with several new drawings. `frontend/public/logo.svg` is t
 The owner asked whether Python makes the start slow. Most of the time went to loading packages that only the tagging needs, and version 0.3.0 stops doing that at the start. On a Linux test machine, Python then needs about half a second before it can answer, which is the most a rewrite could save there.
 
 It would mean building about 3,900 lines again, plus 3,500 lines of tests. The tagging depends most on Python, because of `librosa`, and replacing that could change tags. The other parts could move to Rust one at a time, if measurements on a real PC ever ask for it.
+
+## 2026-12-25: A shared, tagged sound library on GitHub, in version 0.4.0
+
+The owner wants everyone to have a tagged library without the AI model, at no cost. The sounds and their tags are made once with the collector and hosted as release files in a separate GitHub organization. Klank will show the whole library from one list, stream small previews, and download an original only when it is dragged. The plan: https://claude.ai/artifact/Bv5xXioFTei6Uugx14H4De
+
+The collector tags with Klank's own import and analysis, on a library of its own, so the tags are the same as Klank's. Hugging Face, Cloudflare R2 and the Internet Archive were compared. GitHub is the only one whose stated free limits fit 57 GB, but it may slow down or suspend an account with far more traffic than others. The list therefore holds the download addresses, so that the files can move.
+
+## 2026-12-26: How Klank uses the shared library
+
+- **One database.** Klank adds the list to the user's own database, so search, filters and "Find similar" treat both kinds of sounds the same. The user turns it on, on the first screen or in the settings.
+- **Originals** are only downloaded when someone starts to drag one. They are saved in `Music\Klank` and never deleted, because a song may use them. Previews take at most 500 MB of the disk.
+- **The tagger is optional.** Its packages (118 MB) and model (621 MB) are only downloaded for people who want their own folders tagged by listening. Whoever has the model already keeps it. Everyone's sounds are sorted by their names first.
+- **Descriptions without the model.** The model worked out 2,400 common words beforehand, and Klank takes the average of the words in a description. In a test with 549 sounds and 38 descriptions, 8 of the 10 best sounds were also among the model's best 30. It is weaker for some, such as "retro video game sound", where only 3 were. Klank names the words it does not know.
+- **Vectors** take one byte per number instead of four, which hardly changes the order of similar sounds.
+
+## 2026-12-26: Loops are matched to the project with Signalsmith Stretch
+
+Dragging a loop gives the project a copy in its tempo and key. The original is only read. `python-stretch` makes the copy. It wraps Signalsmith Stretch, and both have the MIT license, which allows an app that is given away and takes donations. It adds about 0.1 MB to the installer.
+
+- `pedalboard`, `pylibrb` (Rubber Band) and `pytsmod` use the GPL.
+- `bungee-python` has no Windows version.
+- The stretching in `librosa` sounded much worse in measurements.
+
+On made-up loops with a known right answer, it came close to that answer, and mostly closer than the two tools in `ffmpeg`. It then made 1,974 copies of 141 real loops from the scored sounds, on both Windows and Linux, without a crash or a broken value. At 10% faster or slower, drum loops kept 98% to 99% of their hits, usually without a measurable delay. Other loops kept nearly the same mix of notes. Nobody listened to the copies. These are the weak spots:
+
+- At 25% slower, hits get softer. Drums therefore use shorter pieces, which lose about 2 dB of a hit's punch instead of 6.
+- Voices that move 3 semitones or more sound like another person.
+- A copy can peak higher than its original, up to 10 dB in the worst case. Copies are saved as 32-bit float, so nothing is cut off, but the volume in the project may have to go down.
+
+That is why drums and sounds with an unsure key keep their pitch, a key never moves more than 6 semitones, and a loop plays at half or double tempo when that is closer. One-shots and sounds longer than 60 seconds are never matched.
+
+Copies go to the folder "Matched by Klank" in the folder for collections. They are never deleted, because saved projects point to them. Imports skip that folder.
+
+## 2026-12-26: Dragged loops carry their tempo
+
+The owner dragged a loop into FL Studio, changed the tempo there, and expected the loop to follow. Klank cannot see that tempo, but FL Studio fits a WAV file to the project when the file says its own tempo. The copies now do, in the `acid` part of the file that many programs read. Its layout has no official description, but the owner's test file with it worked.
+
+So every loop with a known BPM is dragged as a copy, also when no project BPM is set in Klank. The samples then stay the same. An unsure BPM only counts when a project BPM is set, because FL Studio would fit a wrong guess too. A copy at half time carries the BPM of the project, not its own, or FL Studio would double it again.

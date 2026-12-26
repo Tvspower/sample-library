@@ -34,21 +34,30 @@ export function Opening() {
 }
 
 interface EmptyLibraryProps {
+  /** Uses the shared library instead of a folder. */
+  onUseShared: () => void;
   problem: string | null;
   onChoose: (folder: Promise<string | null>) => void;
 }
 
-export function EmptyLibrary({ problem, onChoose }: EmptyLibraryProps) {
+export function EmptyLibrary({ problem, onUseShared, onChoose }: EmptyLibraryProps) {
   return (
     <Screen>
-      <h2 className={TITLE}>Add your first folder of sounds</h2>
+      <h2 className={TITLE}>Where should your sounds come from?</h2>
       <p className={TEXT}>
-        The app listens to each sound and sorts it by kind, tempo and key. Your files stay where
-        they are and are never changed.
+        Klank has its own library of sounds that are free to use in your music, already sorted by
+        kind, tempo and key. They stay online until you use one.
+      </p>
+      <button onClick={onUseShared} className={MAIN_BUTTON}>
+        Use Klank’s free library
+      </button>
+      <p className={`${TEXT} mt-4`}>
+        You can also add your own folder, now or later. Klank sorts its sounds by their names, and
+        can listen to them too. Your files stay where they are and are never changed.
       </p>
       <FolderChooser
         label="Choose a folder"
-        className={MAIN_BUTTON}
+        className="h-12 rounded-xl bg-raised px-6 hover:bg-selected disabled:opacity-50"
         disabled={false}
         onChoose={onChoose}
       />
@@ -64,6 +73,10 @@ export function EmptyLibrary({ problem, onChoose }: EmptyLibraryProps) {
   );
 }
 
+// Also in backend/app/feedback.py. That cannot be asked when the library does not open.
+const FEEDBACK_FORM =
+  "https://docs.google.com/forms/d/e/1FAIpQLSdZ5r7DrFjfsu8aItyFu71GXpmy-7kGxCLF2KGbSSO34OYdNw/viewform";
+
 interface NotOpenedProps {
   error: string;
   /** Left out when only a restart of the app can help. */
@@ -74,7 +87,12 @@ export function NotOpened({ error, onRetry }: NotOpenedProps) {
   const [copied, setCopied] = useState<string | null>(null);
 
   const copy = () => {
-    const details = [error, new Date().toISOString(), navigator.userAgent].join("\n");
+    const details = [
+      error,
+      new Date().toISOString(),
+      navigator.userAgent,
+      `Tell us about it: ${FEEDBACK_FORM}`,
+    ].join("\n");
     navigator.clipboard
       .writeText(details)
       .then(() => {
@@ -108,7 +126,7 @@ export function NotOpened({ error, onRetry }: NotOpenedProps) {
       <p role="status">{copied}</p>
       <p className={TEXT}>
         {onRetry ? "If it happens again, restart the app." : "Close the app and start it again."}{" "}
-        The error details help to find the cause.
+        The error details help to find the cause, and have a link to a form where you can send them.
       </p>
       {/* A newer version may have fixed the cause. */}
       <div className="w-56">
