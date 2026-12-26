@@ -49,6 +49,20 @@ export async function connect({ small = false } = {}) {
       await send("Input.dispatchKeyEvent", { type: "keyDown", ...event });
       await send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
     },
+    /** Has to be called once before asking whether a sound has played. */
+    watchPlayback: () =>
+      evaluate(`(() => {
+        const { play } = HTMLMediaElement.prototype;
+        HTMLMediaElement.prototype.play = function () {
+          window.soundWasHeard = false;
+          this.ontimeupdate = () => {
+            if (this.currentTime > 0) window.soundWasHeard = true;
+          };
+          return play.call(this);
+        };
+      })()`),
+    /** Whether the newest sound got past its start. Short ones may have ended again. */
+    hasPlayed: () => evaluate("window.soundWasHeard === true"),
     /** Types into the field that has the focus. */
     type: (text) => send("Input.insertText", { text }),
     screenshot: async (file) => {

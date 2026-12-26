@@ -57,13 +57,14 @@ try {
   await waitFor("the online sounds", () => window.shows("4 sounds"));
   await waitFor("the rows", () => window.shows("Online rain.wav"));
 
+  await window.watchPlayback();
   for (const position of [0, 1, 2]) {
     await window.press("ArrowDown");
-    await waitFor(`online sound ${position} to play`, () =>
+    await waitFor(`online sound ${position} to be selected`, () =>
       window.evaluate(`
-        document.querySelectorAll("[role=option]")[${position}].ariaSelected === "true" &&
-        parseFloat(document.querySelector("[aria-selected=true] .bg-white").style.left) > 0`),
+        document.querySelectorAll("[role=option]")[${position}].ariaSelected === "true"`),
     );
+    await waitFor(`online sound ${position} to play`, window.hasPlayed);
   }
   check("online sounds play", true);
   check("playing does not save files", !existsSync(music));

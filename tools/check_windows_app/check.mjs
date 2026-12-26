@@ -385,14 +385,15 @@ try {
   await waitFor("the rows", () => window.evaluate(`document.querySelector("[role=option] [title]") !== null`));
   console.log("ok: a path that is too long is listed with the reason");
 
+  await window.watchPlayback();
   for (const position of sounds.keys()) {
     await window.press("ArrowDown");
-    await waitFor(`${sounds[position]} to play`, () =>
+    await waitFor(`${sounds[position]} to be selected`, () =>
       window.evaluate(`
         document.querySelector("[aria-selected=true]")?.parentElement.style.transform ===
-          "translateY(${position * 42}px)" &&
-        parseFloat(document.querySelector("[aria-selected=true] .bg-white").style.left) > 0`),
+          "translateY(${position * 42}px)"`),
     );
+    await waitFor(`${sounds[position]} to play`, window.hasPlayed);
   }
   console.log("ok: played every sound with the keyboard");
   await window.screenshot(path.join(screenshotFolder, "2-playing.png"));
