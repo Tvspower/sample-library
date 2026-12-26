@@ -14,6 +14,7 @@ vi.mock("@tauri-apps/api/window", () => ({
 
 const SLOTS: Slot[] = ["Kick", "Snare", "Hi-Hat", "Bass"];
 const onClose = vi.fn();
+const onSaved = vi.fn();
 let requests: URL[];
 let empty: Slot[];
 let online: Slot[];
@@ -58,6 +59,7 @@ beforeEach(() => {
   stubLayout();
   localStorage.clear();
   onClose.mockClear();
+  onSaved.mockClear();
   vi.stubGlobal("fetch", (path: string) => {
     const url = new URL(path, "http://127.0.0.1");
     if (url.pathname === "/api/kits/new") {
@@ -92,7 +94,15 @@ afterEach(() => {
 function Page() {
   const [project, changeProject] = useProject();
   const kit = useKit(project.key);
-  return <KitMaker kit={kit} project={project} onProject={changeProject} onClose={onClose} />;
+  return (
+    <KitMaker
+      kit={kit}
+      project={project}
+      onProject={changeProject}
+      onSaved={onSaved}
+      onClose={onClose}
+    />
+  );
 }
 
 function names(): (string | null | undefined)[] {
@@ -337,6 +347,48 @@ test("the whole kit or one piece is dragged out and remembered", async () => {
   invoke.mockRejectedValueOnce("no such file");
   fireEvent.dragStart(screen.getByText("Drag the whole kit"));
   await screen.findByText("The kit could not be dragged: no such file");
+});
+
+test("a kit is saved as a collection, and a failure leaves no empty one", async () => {
+  const saves: string[] = [];
+  let works = false;
+  const others = fetch;
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
+    if (!/collect/.test(path)) return others(path, init);
+    saves.push(`${init?.method ?? ""} ${path} ${typeof init?.body === "string" ? init.body : ""}`);
+    if (path.endsWith("/collect") && !works) {
+      return Promise.resolve(Response.json({ detail: "A sound is gone." }, { status: 404 }));
+    }
+    if (path === "/api/collections") {
+      return Promise.resolve(Response.json({ id: 5, name: "Night", count: 0 }));
+    }
+    return Promise.resolve(new Response(null, { status: 204 }));
+  });
+  empty = ["Hi-Hat"];
+  render(<Page />);
+  await screen.findByText("Kick 10.wav");
+  const button = screen.getByRole("button", { name: "Save kit" });
+
+  fireEvent.click(button);
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(screen.queryByLabelText("Name of the kit")).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+
+  fireEvent.click(button);
+  fireEvent.change(screen.getByLabelText("Name of the kit"), { target: { value: "Night" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByText("A sound is gone.");
+  expect(saves.at(-1)).toBe("DELETE /api/collections/5 ");
+  expect(onSaved).not.toHaveBeenCalled();
+
+  works = true;
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByText("Saved as “Night”, under Collections.");
+  expect(saves.slice(-2)).toEqual([
+    'POST /api/collections {"name":"Night"}',
+    'POST /api/selection/collect {"sample_ids":[10,11,13],"collection_id":5}',
+  ]);
+  expect(onSaved).toHaveBeenCalledOnce();
 });
 
 test("a library without tagged sounds, and a refused kit, are explained", async () => {

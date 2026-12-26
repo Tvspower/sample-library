@@ -149,7 +149,7 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
   const hasList = !(place.view === "collections" && place.id === null);
   const { list, isLoading } = useNextList(
     `${libraryVersion}/${query}`,
-    query,
+    settled,
     soundsVersion,
     hasList && !settingsOpen && !kitOpen,
   );
@@ -225,6 +225,7 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
           kit={kit}
           project={filters.project}
           onProject={changeProject}
+          onSaved={() => void collected.refresh()}
           onClose={() => {
             show("sounds");
           }}
@@ -267,6 +268,11 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
                 picked={collection}
                 onPick={pickCollection}
                 onChange={collected.refresh}
+                version={`${soundsVersion}/${String(changes)}`}
+                onOpenKit={(saved) => {
+                  kit.open(saved);
+                  show("kit");
+                }}
               />
             )}
           </Glide>
@@ -350,7 +356,7 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
               onPlace={(place) => {
                 setListPlace(place && { ...place, list: list.key });
               }}
-              filters={list.filters}
+              filters={list.query}
               first={list.first}
               projectBpm={projectBpm(filters.project)}
               projectKey={filters.project.key}
@@ -379,7 +385,7 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
                 },
               }}
             >
-              <NoMatches filters={settled} onChange={setFilters} />
+              <NoMatches filters={list.filters} onChange={setFilters} />
             </SampleList>
           </div>
         )}

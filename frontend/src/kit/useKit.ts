@@ -45,6 +45,12 @@ export function useKit(projectKey: string) {
       setKept([id]);
       return pick([id]);
     },
+    /** A saved kit. Back leads to the one before it. */
+    open: (saved: KitPiece[]) => {
+      setKept([]);
+      setError(null);
+      setKits((before) => [...before, saved]);
+    },
     /** Another kit around the pieces that are kept. */
     renew: () => pick(samples.map(({ id }) => id).filter((id) => kept.includes(id))),
     /** Another sound in one place. */

@@ -23,7 +23,7 @@ export function SmallWindow() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const timesShown = useTimesShown();
   const query = toQuery(settled);
-  const { list, isLoading } = useNextList(query, query, timesShown, true);
+  const { list, isLoading } = useNextList(query, settled, timesShown, true);
   useFolderDrop(() => {
     // Folders are added in the full window. This only notices sounds that are dropped back here.
   });
@@ -86,7 +86,7 @@ export function SmallWindow() {
       <div data-part="sounds" data-loading={isLoading || undefined}>
         <SampleList
           key={list.key}
-          filters={list.filters}
+          filters={list.query}
           first={list.first}
           version={timesShown}
           projectBpm={projectBpm(filters.project)}
@@ -100,7 +100,7 @@ export function SmallWindow() {
             focusProjectBpm();
           }}
         >
-          <NoMatches filters={settled} onChange={setFilters} />
+          <NoMatches filters={list.filters} onChange={setFilters} />
         </SampleList>
       </div>
     </div>

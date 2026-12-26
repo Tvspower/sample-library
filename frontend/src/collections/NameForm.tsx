@@ -5,14 +5,16 @@ interface Props {
   label: string;
   name?: string;
   button: string;
+  /** Whether typing can start at once. */
+  focused?: boolean;
   /** Throws when the name cannot be used. */
   onSave: (name: string) => Promise<void>;
-  /** Left out where the form is always there. Otherwise it takes the cursor when it opens. */
+  /** Left out where the form is always there. */
   onCancel?: () => void;
 }
 
 /** Asks for the name of a collection. */
-export function NameForm({ label, name: first = "", button, onSave, onCancel }: Props) {
+export function NameForm({ label, name: first = "", button, focused, onSave, onCancel }: Props) {
   const [name, setName] = useState(first);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,9 +42,9 @@ export function NameForm({ label, name: first = "", button, onSave, onCancel }: 
       <div className="flex gap-2">
         <input
           aria-label={label}
-          autoFocus={onCancel !== undefined}
           placeholder={label}
           maxLength={100}
+          autoFocus={focused}
           value={name}
           onChange={(event) => {
             setName(event.target.value);
