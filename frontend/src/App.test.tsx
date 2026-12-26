@@ -1708,6 +1708,73 @@ test("the arrow keys play nothing while the settings are open, and picking a kin
   expect(screen.queryByRole("heading", { name: "Settings" })).toBeNull();
 });
 
+describe("after the settings or the kit maker, the list", () => {
+  beforeEach(() => {
+    samples = Array.from({ length: 300 }, (_, index) =>
+      sample(index + 1, `${String(index + 1)}.wav`, { category: "Drums" }),
+    );
+  });
+  const list = () => screen.getByLabelText("Sounds");
+  const scrollAndSelect = async () => {
+    await screen.findByText("1.wav");
+    list().scrollTop = 42 * 200;
+    fireEvent.scroll(list());
+    fireEvent.mouseDown(await screen.findByText("202.wav"));
+  };
+  const visit = (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.queryByLabelText("Sounds")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name }));
+  };
+
+  test.each(["Settings", "Kit maker"])("is where it was: %s", async (name) => {
+    render(<App />);
+    await scrollAndSelect();
+    const plays = played.length;
+
+    visit(name);
+
+    await waitFor(() => {
+      expect(list().scrollTop).toBe(42 * 200);
+    });
+    // As a browser would.
+    fireEvent.scroll(list());
+    await waitFor(() => {
+      expect(selectedName()).toBe("202.wav");
+    });
+    expect(played).toHaveLength(plays);
+    press("ArrowDown");
+    expect(selectedName()).toBe("203.wav");
+  });
+
+  test("does not select another sound that is in the same place now", async () => {
+    render(<App />);
+    await scrollAndSelect();
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    samples.shift();
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+
+    fireEvent.scroll(list());
+    await screen.findByText("203.wav");
+    expect(selectedName()).toBeUndefined();
+  });
+
+  test("starts at the top when another kind is picked there", async () => {
+    render(<App />);
+    await scrollAndSelect();
+    openSettings();
+    fireEvent.click(screen.getByRole("button", { name: /^Drums/ }));
+
+    await screen.findByText("1.wav");
+    expect(list().scrollTop).toBe(0);
+    expect(selectedName()).toBeUndefined();
+    // The first list starts at its top too when the user goes back to it.
+    fireEvent.click(screen.getByRole("button", { name: /^Every kind/ }));
+    await screen.findByText("1.wav");
+    expect(list().scrollTop).toBe(0);
+  });
+});
+
 test("the folder for copied collections is chosen in the settings and used for copies", async () => {
   vi.stubGlobal("isTauri", true);
   vi.stubGlobal("__TAURI_INTERNALS__", { invoke: () => Promise.resolve(null) });
@@ -2003,7 +2070,7 @@ describe("dragging loops in the project's BPM and key", () => {
     fireEvent.click(screen.getByText("Settings"));
     fireEvent.click(screen.getByLabelText("Match loops to my project when I drag them"));
     press("Escape");
-    dragOut(await screen.findByText("loop.wav"));
+    dragOut(await within(await screen.findByLabelText("Sounds")).findByText("loop.wav"));
 
     expect(dragged()).toEqual(["D:\\Pack\\loop.wav"]);
   });

@@ -53,8 +53,18 @@ const LOAD_AHEAD = 50;
 // Holding an arrow key passes many sounds, which should not all be downloaded.
 const REST_MS = 150;
 
+/** Where the user was in the list. */
+export interface ListPlace {
+  scrollTop: number;
+  selected: { index: number; id: number } | null;
+}
+
 interface Props {
   filters: string;
+  /** Where the list starts, such as where it was before the settings were opened. */
+  start?: ListPlace | null;
+  /** Called with the last place when the list goes away, and with null when it is there. */
+  onPlace?: (place: ListPlace | null) => void;
   /** Loops are played at this BPM. */
   projectBpm: number | null;
   /** Loops are played and dragged in this key. Empty for any key. */
@@ -92,6 +102,8 @@ async function copyOf({ id }: Sample, match: Match): Promise<string> {
 
 export function SampleList({
   filters,
+  start,
+  onPlace,
   projectBpm,
   projectKey,
   version,
@@ -101,7 +113,9 @@ export function SampleList({
   onSetBpm,
   editing,
 }: Props) {
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState(start?.selected?.index ?? null);
+  // Until its page is loaded, it is not sure that the same sound is still there.
+  const [expected, setExpected] = useState(start?.selected ?? null);
   // By how many rows the visible sounds moved. A new object for each time.
   const [shift, setShift] = useState({ rows: 0 });
   const [problem, setProblem] = useState<string | null>(null);
@@ -155,6 +169,40 @@ export function SampleList({
     overscan: 10,
   });
   const rows = virtualizer.getVirtualItems();
+
+  const arrived = expected && sampleAt(expected.index);
+  if (arrived) {
+    setExpected(null);
+    if (selected === expected.index && arrived.id !== expected.id) setSelected(null);
+  }
+  useEffect(() => {
+    // The selected sound may be far from the visible ones, which are loaded below.
+    if (expected && total) loadRange(expected.index, expected.index);
+  }, [expected, total, loadRange]);
+
+  const isLoaded = total !== null;
+  const startTop = useRef(start?.scrollTop ?? 0);
+  useLayoutEffect(() => {
+    if (isLoaded && scroller.current) scroller.current.scrollTop = startTop.current;
+  }, [isLoaded]);
+
+  const lastPlace = useRef<ListPlace>({ scrollTop: 0, selected: null });
+  const selectedId = selected === null ? undefined : sampleAt(selected)?.id;
+  useEffect(() => {
+    lastPlace.current.selected =
+      selected === null || selectedId === undefined ? null : { index: selected, id: selectedId };
+  }, [selected, selectedId]);
+  const reportPlace = useEffectEvent((place: ListPlace | null) => {
+    onPlace?.(place);
+  });
+  useEffect(() => {
+    const place = lastPlace.current;
+    reportPlace(null);
+    return () => {
+      reportPlace(place);
+    };
+  }, []);
+
   const first = rows.at(0)?.index;
   const last = rows.at(-1)?.index;
 
@@ -424,6 +472,9 @@ export function SampleList({
       {total !== 0 && editing && <ListHeader />}
       <div
         ref={scroller}
+        onScroll={(event) => {
+          lastPlace.current.scrollTop = event.currentTarget.scrollTop;
+        }}
         role="listbox"
         aria-label="Sounds"
         aria-multiselectable
