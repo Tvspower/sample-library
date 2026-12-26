@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { type Credit, errorMessage, fetchCredits, reportSample, type Sample } from "../api/client";
 import { goesInKit } from "../kit/slots";
-import { describeMatch, type Match } from "../project/match";
+import { describeMatch, isLoop, type Match } from "../project/match";
 import { ClickableWaveform } from "./ClickableWaveform";
 import { DragButton } from "./DragButton";
 import { kindColor } from "./kinds";
@@ -83,6 +83,14 @@ export function PlayerBar({
               {" · "}
               <button onClick={onSetBpm} className="underline hover:text-ink">
                 Set your project's BPM to match loops
+              </button>
+            </>
+          )}
+          {sample.sample_type === "loop" && sample.bpm === null && (
+            <>
+              {" · BPM unknown. "}
+              <button onClick={onEdit} className="underline hover:text-ink">
+                Set it, so the loop fits your project
               </button>
             </>
           )}
@@ -212,16 +220,10 @@ function ReportButton({ sampleId }: { sampleId: number }) {
   );
 }
 
-function previewSpeed(
-  { sample_type, bpm }: Sample,
-  change: string | null,
-  projectBpm: number | null,
-): string {
+function previewSpeed(sample: Sample, change: string | null, projectBpm: number | null): string {
   if (change) return ` · Previewing at ${change}`;
-  if (sample_type !== "loop" || projectBpm === null) return "";
-  return bpm
-    ? ` · Previewing at ${String(projectBpm)} BPM`
-    : " · BPM unknown, plays at its own speed";
+  if (!isLoop(sample) || !sample.bpm || projectBpm === null) return "";
+  return ` · Previewing at ${String(projectBpm)} BPM`;
 }
 
 function useLicense(sampleId: number): string {
