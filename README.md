@@ -47,11 +47,11 @@ You can change the keys in the settings. They also work after you close the main
 
 1. Download `Klank-Setup` from the [releases page](https://github.com/Duxlol/Klank-sample-library/releases/latest) and open it. You need Windows 10 or 11, but no administrator.
 2. Windows may say that it doesn't know the publisher, because Klank isn't signed with a paid certificate. Click **More info**, then **Run anyway**.
-3. Choose a folder with sounds. WAV, AIFF, FLAC, MP3 and OGG all work.
+3. Choose a folder with sounds, or turn on **Klank's free library**, or use both. WAV, AIFF, FLAC, MP3 and OGG all work.
 
-Klank tags the sounds in the background, and you can browse and play them meanwhile. The first time, it downloads its AI model (620 MB). After that it works without the internet.
+The sounds of the free library are online and already tagged. You hear a small preview right away, and Klank only downloads the original when you drag it into your project.
 
-If you don't have sounds yet, the [Sound Collector](tools/collect_sounds/README.md) on the same page downloads free ones, with their authors and licenses. Its small collection is about 5 GB.
+Your own sounds are first sorted by their names. To also listen to them, Klank asks before it downloads an AI (740 MB, once). After that, it tags them in the background and works without the internet.
 
 ### Useful keys
 
@@ -66,7 +66,7 @@ If you don't have sounds yet, the [Sound Collector](tools/collect_sounds/README.
 
 ## Good to know
 
-- **Your files:** Klank never changes, moves, deletes or uploads your sounds. It only goes online to download its AI model and to look for updates.
+- **Your files:** Klank never changes, moves, deletes or uploads your sounds. It only goes online for its free library, to download its AI and to look for updates.
 - **Virus scan:** every build is scanned with Microsoft Defender, and each release lists the checksums of its files.
 - **DAWs:** Klank drags normal files, so it isn't tied to one DAW. We have only tested it with FL Studio so far. If you use another one, please [report how it went](https://github.com/Duxlol/Klank-sample-library/issues).
 - **Wrong tags:** in a test with 244 sounds, 82% got the right main kind from the audio alone. Clear file names help. The key is often empty, because Klank leaves it out when it isn't sure. You can correct any tag, and Klank keeps your correction.
@@ -107,9 +107,9 @@ Uninstall Klank in Windows' settings. Your library's database stays unless you t
 
 These are in progress and may still change.
 
-- A free, shared library of sounds that are already tagged
-- Quick previews, so that you only download the sounds you use
-- A much smaller installer, with the AI as an optional download
+- Loops that land in your project's tempo and key
+- A kit maker that picks a kick, snare, hi-hat and bass that go together
+- Browsing by folder, and dragging several sounds at once
 
 [CHANGELOG.md](CHANGELOG.md) has what changed in each version. For ideas and bugs, [open an issue](https://github.com/Duxlol/Klank-sample-library/issues).
 
