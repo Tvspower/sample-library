@@ -1,5 +1,6 @@
 """Turns the filters a user picked into SQL conditions on the samples table."""
 
+import os
 from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, Field
@@ -90,6 +91,9 @@ class Filters(BaseModel):
         default=False, description="Leave out sounds of the shared library that are only online."
     )
     collection: int | None = Field(default=None, description="The id of a collection.")
+    folder: str | None = Field(
+        default=None, description="Only show sounds in this folder or in its own folders."
+    )
     recently_used: bool = Field(
         default=False, description="Only show sounds that were dragged out of the app."
     )
@@ -108,7 +112,14 @@ class Filters(BaseModel):
 
 def matching(filters: Filters) -> Condition:
     """Return a condition on SOUNDS for those that pass every filter, and its values."""
-    conditions: list[Condition] = [(IS_LISTED, [])]
+    conditions: list[Condition] = []
+    if filters.folder is None:
+        conditions.append((IS_LISTED, []))
+    else:
+        # EXISTS for the same reason as in IS_LISTED. Sounds that are only online are in no folder.
+        in_folder = """EXISTS (SELECT 1 FROM sample_locations
+            WHERE sample_id = samples.id AND filepath >= ? AND filepath < ?)"""
+        conditions.append((in_folder, list(path_range(filters.folder))))
     if filters.q.strip():
         expression = search_expression(filters.q)
         if expression is None:
@@ -163,12 +174,18 @@ def matching(filters: Filters) -> Condition:
     if filters.project_bpm is not None:
         conditions.append(_fits_tempo(filters.project_bpm))
     if filters.project_key is not None:
-        fits, values = _one_of(KEY, _related_keys(filters.project_key))
+        fits, values = _one_of(KEY, related_keys(filters.project_key))
         conditions.append((f"({KEY}) IS NULL OR {fits}", values))
     return (
         " AND ".join(f"({sql})" for sql, _ in conditions),
         [value for _, values in conditions for value in values],
     )
+
+
+def path_range(folder: str) -> tuple[str, str]:
+    """Return where the paths inside a folder start and end in sorted order."""
+    start = os.path.join(folder, "")  # noqa: PTH118 - Path drops the trailing separator
+    return start, start[:-1] + chr(ord(os.sep) + 1)
 
 
 def needs_analysis(filters: Filters) -> bool:
@@ -198,7 +215,7 @@ def _fits_tempo(project_bpm: float) -> Condition:
     return f"{condition} OR {in_range}", list(limits)
 
 
-def _related_keys(key: str) -> list[str]:
+def related_keys(key: str) -> list[str]:
     """Return the keys that share at least six of their seven notes with this one."""
     pitches = get_args(KeyRoot)
     root, mode = key.split(" ")

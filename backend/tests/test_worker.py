@@ -1,5 +1,6 @@
 import sqlite3
 import threading
+from contextlib import closing
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +12,7 @@ from app.analysis.classify import Guess, Vectors
 from app.analysis.model_files import MODEL_ID
 from app.analysis.results import SAME_AUDIO_VERSION
 from app.db.analysis import Progress, read_progress
+from app.db.database import connect
 from app.ingest.local_folder import run_import, start_import
 from tests.audio import write_tone
 
@@ -139,6 +141,23 @@ def test_a_file_that_disappears_during_its_batch_waits(
 
     worker.analyze_waiting(database, unplug, classify)
     assert read_progress(database) == Progress(waiting=1, analyzed=0, failed=0)
+
+
+def test_a_sound_that_is_removed_during_its_batch_does_not_stop_the_others(
+    database: sqlite3.Connection, tmp_path: Path
+) -> None:
+    import_sounds(database, tmp_path / "pack", ["one.wav", "two.wav"])
+    removed = threading.Lock()
+
+    def remove(audio: Audio) -> tuple[Vectors, Guess]:
+        if removed.acquire(blocking=False):
+            with closing(connect(tmp_path / "library.db")) as other, other:
+                other.execute("DELETE FROM samples WHERE filename = 'one.wav'")
+        return tag(audio)
+
+    worker.analyze_waiting(database, remove, classify)
+
+    assert read_progress(database) == Progress(waiting=0, analyzed=1, failed=0)
 
 
 def test_a_new_version_analyzes_again_and_keeps_corrections(

@@ -1,7 +1,8 @@
-import { isTauri } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { audioUrl, type Sample } from "../api/client";
+import { matchingSpeed, matchOf } from "../project/match";
+import { useWhenHidden } from "../useWhenHidden";
+import { useOneSound } from "./useOneSound";
 import { type Playback, usePlayback } from "./usePlayback";
 
 export interface Player {
@@ -20,16 +21,9 @@ const TARGET_LOUDNESS = -18;
 const UNKNOWN_LOUDNESS = -12;
 
 /** The volume, from 0 to 1, that makes loud sounds about as loud as the others. */
-function evenVolume(loudness: number | null): number {
+export function evenVolume(loudness: number | null): number {
   const tooLoud = (loudness ?? UNKNOWN_LOUDNESS) - TARGET_LOUDNESS;
   return Math.min(1, 10 ** (-tooLoud / 20));
-}
-
-/** The speed at which a loop goes with the project. A loop at half or double its BPM goes too. */
-function matchingSpeed({ sample_type, bpm }: Sample, projectBpm: number | null): number {
-  if (sample_type !== "loop" || !bpm || projectBpm === null) return 1;
-  const speed = projectBpm / bpm;
-  return speed / 2 ** Math.round(Math.log2(speed));
 }
 
 function setSpeed(audio: HTMLAudioElement, speed: number) {
@@ -44,20 +38,38 @@ function applyPlayback(audio: HTMLAudioElement, sample: Sample, playback: Playba
   audio.loop = playback.repeatLoops && sample.sample_type === "loop";
 }
 
-export function usePlayer(projectBpm: number | null): Player {
+// Holding an arrow key passes many loops, and only the last one is worth shifting.
+const BEFORE_SHIFTING_MS = 80;
+
+export function usePlayer(projectBpm: number | null, projectKey: string): Player {
   const element = useRef<HTMLAudioElement>(null);
   const current = useRef<Sample>(null);
   const [playback] = usePlayback();
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const waiting = useRef<number>(undefined);
+  const { matchLoops } = playback;
+
+  const urlOf = useCallback(
+    (sample: Sample) => {
+      const match = matchLoops ? matchOf(sample, projectBpm, projectKey) : null;
+      return audioUrl(sample.id, match?.semitones);
+    },
+    [matchLoops, projectBpm, projectKey],
+  );
+
   const stop = useCallback(() => {
+    clearTimeout(waiting.current);
     element.current?.pause();
   }, []);
+  const stopOthers = useOneSound(stop);
 
   const play = useCallback(
     (sample: Sample, position = 0) => {
-      const { id, duration_ms } = sample;
+      const { duration_ms } = sample;
+      clearTimeout(waiting.current);
+      stopOthers();
       current.current = sample;
       const audio = (element.current ??= new Audio());
       audio.onplay = () => {
@@ -67,22 +79,31 @@ export function usePlayer(projectBpm: number | null): Player {
       audio.onpause = () => {
         setPlaying(false);
       };
-      const url = audioUrl(id);
+      const url = urlOf(sample);
       setFailed(false);
       applyPlayback(audio, sample, playback);
-      if (audio.getAttribute("src") !== url || audio.error) audio.src = url;
-      // Also for 0: a sound that is still loading keeps the place that was set for the one before.
-      audio.currentTime = (position * duration_ms) / 1000;
-      setSpeed(audio, matchingSpeed(sample, projectBpm));
-      audio.play().catch((reason: unknown) => {
-        // Moving to the next sound interrupts this one, which is not a failure.
-        const interrupted = reason instanceof DOMException && reason.name === "AbortError";
-        if (interrupted) return;
-        setPlaying(false);
-        setFailed(true);
-      });
+      const isLoaded = audio.getAttribute("src") === url && !audio.error;
+      const start = () => {
+        if (!isLoaded) audio.src = url;
+        // Also for 0: a sound that is still loading keeps the place that was set for the one before.
+        audio.currentTime = (position * duration_ms) / 1000;
+        setSpeed(audio, matchingSpeed(sample, projectBpm));
+        audio.play().catch((reason: unknown) => {
+          // Moving to the next sound interrupts this one, which is not a failure.
+          const interrupted = reason instanceof DOMException && reason.name === "AbortError";
+          if (interrupted) return;
+          setPlaying(false);
+          setFailed(true);
+        });
+      };
+      if (isLoaded || url === audioUrl(sample.id)) {
+        start();
+      } else {
+        audio.pause();
+        waiting.current = window.setTimeout(start, BEFORE_SHIFTING_MS);
+      }
     },
-    [projectBpm, playback],
+    [projectBpm, playback, urlOf, stopOthers],
   );
 
   const progress = useCallback(() => {
@@ -90,12 +111,17 @@ export function usePlayer(projectBpm: number | null): Player {
     return audio && audio.duration > 0 ? audio.currentTime / audio.duration : 0;
   }, []);
 
-  // A loop that is playing follows the BPM as it is typed or tapped.
+  // A loop that is playing follows the BPM as it is typed or tapped, and a new key.
+  const follow = useEffectEvent(() => {
+    const audio = element.current;
+    const sample = current.current;
+    if (!audio || !sample) return;
+    setSpeed(audio, matchingSpeed(sample, projectBpm));
+    if (!audio.paused && audio.getAttribute("src") !== urlOf(sample)) play(sample, progress());
+  });
   useEffect(() => {
-    if (element.current && current.current) {
-      setSpeed(element.current, matchingSpeed(current.current, projectBpm));
-    }
-  }, [projectBpm]);
+    follow();
+  }, [projectBpm, projectKey, matchLoops]);
 
   // The settings may be changed in the full window while the small one plays.
   useEffect(() => {
@@ -106,16 +132,7 @@ export function usePlayer(projectBpm: number | null): Player {
 
   useEffect(() => stop, [stop]);
 
-  useEffect(() => {
-    if (!isTauri()) return;
-    // A hidden window would go on playing, out of reach of the keyboard.
-    const listening = getCurrentWindow().listen("hidden", stop);
-    return () => {
-      void listening.then((stopListening) => {
-        stopListening();
-      });
-    };
-  }, [stop]);
+  useWhenHidden(stop);
 
   return { play, stop, progress, playing, failed };
 }

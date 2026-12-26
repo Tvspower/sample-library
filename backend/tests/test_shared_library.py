@@ -15,6 +15,7 @@ from app.shared.files import SharedFiles, safe_name
 from app.shared.web import OnlineError, Web
 from tests.online import FakeOnline, fake_online
 from tests.shared_library import SharedSound
+from tests.test_api import import_folder
 
 KICK, RAIN = SharedSound("kick"), SharedSound("rain", category="FX")
 
@@ -274,3 +275,41 @@ def test_the_users_own_sounds_cannot_be_reported(
     client.delete("/api/shared-library")
     wait_for(client, "off")
     assert client.post(f"/api/samples/{kick}/report").status_code == 404
+
+
+def test_removing_the_folder_with_the_originals_keeps_the_shared_library(
+    client: TestClient, kick: int
+) -> None:
+    original = client.post(f"/api/samples/{kick}/original").json()["filepath"]
+    folder = str(Path(original).parent)
+    import_folder(client, Path(folder))
+    assert client.get("/api/samples", params={"folder": folder}).json()["total"] == 1
+
+    url = f"/api/imports/{client.get('/api/imports').json()[0]['id']}"
+    assert client.get(f"{url}/removal").json() == {"sounds": 0, "remembered": 0}
+    client.delete(url)
+
+    assert sounds(client).keys() == {"kick.wav", "rain.wav"}
+    assert sounds(client)["kick.wav"]["is_online"]
+    assert client.get("/api/samples", params={"folder": folder}).json()["total"] == 0
+    assert Path(original).exists()
+
+
+def test_a_kit_can_have_a_sound_before_and_after_its_download(
+    client: TestClient, kick: int
+) -> None:
+    client.patch(f"/api/samples/{kick}", json={"category": "Drums", "sub_category": "Kick"})
+    before = client.get("/api/kits/new").json()["pieces"][0]["sample"]
+    assert (before["id"], before["is_online"]) == (kick, True)
+
+    client.post(f"/api/samples/{kick}/original")
+    after = client.get("/api/kits/new", params={"keep": kick}).json()["pieces"][0]["sample"]
+    assert (after["id"], after["is_online"]) == (kick, False)
+
+
+def test_an_online_loop_is_heard_in_another_key(client: TestClient, kick: int) -> None:
+    shifted = client.get(f"/api/samples/{kick}/audio?semitones=3")
+    assert shifted.headers["content-type"] == "audio/wav"
+    assert soundfile.info(BytesIO(shifted.content)).frames == 4410
+    body = {"speed": 1.1, "semitones": 0, "folder": str(Path("/").absolute())}
+    assert client.post(f"/api/samples/{kick}/matched", json=body).status_code == 404

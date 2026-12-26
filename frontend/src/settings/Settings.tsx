@@ -7,8 +7,10 @@ import { ImportPanel } from "../imports/ImportPanel";
 import { SharedLibrarySetting } from "../shared/SharedLibrarySetting";
 import type { SharedLibrary } from "../shared/useSharedLibrary";
 import { BackgroundSettings } from "./BackgroundSettings";
+import { FeedbackSetting } from "./FeedbackSetting";
 import { FlStudioFolderSetting } from "./FlStudioFolderSetting";
 import { HotkeySetting } from "./HotkeySetting";
+import { MatchSetting } from "./MatchSetting";
 import { PlaybackSettings } from "./PlaybackSettings";
 import { BUTTON, SettingGroup } from "./Setting";
 import { VersionSetting } from "./VersionSetting";
@@ -49,7 +51,7 @@ export function Settings({
   }, []);
 
   return (
-    <main className="min-w-0 flex-1 overflow-y-auto px-7 py-5.5">
+    <main className="motion-safe:animate-arrive min-w-0 flex-1 overflow-y-auto px-7 py-5.5">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">Settings</h2>
         <button onClick={onClose} className={BUTTON}>
@@ -75,9 +77,11 @@ export function Settings({
           <SettingGroup title="DAW">
             <HotkeySetting />
             <FlStudioFolderSetting />
+            <MatchSetting />
           </SettingGroup>
           <SettingGroup title="App">
             <BackgroundSettings />
+            <FeedbackSetting />
             <VersionSetting onUpdateFound={onUpdateFound} />
           </SettingGroup>
         </>

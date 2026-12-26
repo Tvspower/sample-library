@@ -8,6 +8,7 @@ import tempfile
 import time
 from contextlib import closing
 from typing import NamedTuple
+from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
@@ -15,10 +16,11 @@ from app.db.database import connect, migrate
 from app.main import app
 from app.search.words import index_outdated
 from app.settings import database_path
-from tools.made_up_library import fill
+from tools.made_up_library import FOLDER, fill
 
 DEFAULT_SAMPLES = 80_000
 ROUNDS = 40
+PACK = os.path.join(FOLDER, "Pack 7")  # noqa: PTH118
 WORDS = ("kick", "sna", "pad dus", "b", "nothing-like-it", "kick&category=Drums")
 FILTERS = (
     "category=Drums",
@@ -50,6 +52,11 @@ def cases(sample_count: int) -> list[Case]:
         ),
         Case("Filters", 100, [f"/api/samples?{picked}" for picked in FILTERS]),
         Case("Filters, end of the list", 100, ["/api/samples?category=Drums&offset=25000"]),
+        Case("Folder", 100, [f"/api/samples?folder={quote(PACK)}"]),
+        Case("List of folders", 300, ["/api/folders", f"/api/folders?path={quote(PACK)}"]),
+        Case("Newest first", 100, ["/api/samples?sort=newest"]),
+        Case("Sorted by BPM", 100, ["/api/samples?sort=bpm"]),
+        Case("Shuffled", 100, ["/api/samples?sort=random&seed=7"]),
         Case("Counts", 300, [f"/api/samples/counts?{picked}" for picked in FILTERS]),
         Case("Counts with words", 300, [f"/api/samples/counts?q={words}" for words in WORDS]),
         Case("Counts, no filters", 300, ["/api/samples/counts"]),
@@ -57,6 +64,7 @@ def cases(sample_count: int) -> list[Case]:
         Case("Tag counts with words", 300, [f"/api/samples/tag-counts?q={w}" for w in WORDS]),
         Case("Similar sounds", 200, ["/api/samples/1/similar", "/api/samples/9/similar"]),
         Case("Similar, with filters", 200, [f"/api/samples/7/similar?{f}" for f in FILTERS]),
+        Case("New kit", 300, ["/api/kits/new", "/api/kits/new?project_key=A%20minor"]),
         Case("Tag counts, no filters", 300, ["/api/samples/tag-counts"]),
     ]
 
@@ -77,11 +85,11 @@ def percentile(sorted_times: list[float], percent: int) -> float:
     return sorted_times[math.ceil(len(sorted_times) * percent / 100) - 1]
 
 
-def run(sample_count: int, rounds: int) -> bool:
+def run(sample_count: int, rounds: int, online_count: int = 0) -> bool:
     """Print a table of times. Return whether 95% of every kind of request met its limit."""
     with closing(connect(database_path())) as connection:
         migrate(connection)
-        fill(connection, sample_count)
+        fill(connection, sample_count, online_count)
         started = time.perf_counter()
         index_outdated(connection)
         print(f"Indexed the words of every sound in {time.perf_counter() - started:.1f} seconds")
@@ -105,12 +113,13 @@ def run(sample_count: int, rounds: int) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--samples", type=int, default=DEFAULT_SAMPLES)
+    parser.add_argument("--online", type=int, default=0, help="how many of them are only online")
     parser.add_argument("--rounds", type=int, default=ROUNDS)
     arguments = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="sample-library-bench-") as folder:
         # Keeps the owner's real library out of it.
         os.environ["SAMPLE_LIBRARY_DATA_DIR"] = folder
-        return 0 if run(arguments.samples, arguments.rounds) else 1
+        return 0 if run(arguments.samples, arguments.rounds, arguments.online) else 1
 
 
 if __name__ == "__main__":

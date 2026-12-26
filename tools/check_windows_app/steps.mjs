@@ -59,6 +59,27 @@ export async function importSounds(backend, data, soundFolder) {
   await waitFor("the backend to close", () => server.exitCode !== null);
 }
 
+/** Has to come before the first sound, for `soundPlays`. */
+export async function notePlays(window) {
+  await window.evaluate(`{
+    const { play } = HTMLMediaElement.prototype;
+    HTMLMediaElement.prototype.play = function () {
+      globalThis.lastPlayed = this;
+      return play.call(this);
+    };
+  }`);
+}
+
+/** Whether a sound got past its start since the last time. It may be over already, as some are short. */
+export function soundPlays(window) {
+  return window.evaluate(`{
+    const plays = globalThis.lastPlayed?.currentTime > 0;
+    // The next sound has to start by itself.
+    if (plays) globalThis.lastPlayed = undefined;
+    plays;
+  }`);
+}
+
 const dragScript = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(import.meta.dirname, "drag.ps1")];
 
 /** Puts the app's window beside the place where files are dropped. */
@@ -66,12 +87,16 @@ export function makeRoomForDragging(app) {
   execFileSync("powershell", [...dragScript, "-AppId", app.pid, "-Place"], { stdio: "inherit" });
 }
 
-/** Drags a row onto another window. Returns the path of the file that landed, or null. */
-export async function dragRowOf(window, app, folder, index, ...options) {
+export function dragRowOf(window, app, folder, index, ...options) {
+  return dragElement(window, app, folder, "[role=option]", index, ...options);
+}
+
+/** Drags an element onto another window. Returns the paths of the files that landed, one per line, or null. */
+export async function dragElement(window, app, folder, selector, index = 0, ...options) {
   const { x, y } = await window.evaluate(`(() => {
-    const row = document.querySelectorAll("[role=option]")[${index}];
-    row.scrollIntoView({ block: "nearest" });
-    const { left, top, height } = row.getBoundingClientRect();
+    const element = document.querySelectorAll("${selector}")[${index}];
+    element.scrollIntoView({ block: "nearest" });
+    const { left, top, height } = element.getBoundingClientRect();
     return { x: Math.round(left + 40), y: Math.round(top + height / 2) };
   })()`);
   await window.evaluate(`(() => {

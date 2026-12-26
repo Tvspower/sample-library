@@ -93,9 +93,10 @@ if __name__ == "__main__":
     with fake_online(Path(sys.argv[1])) as shared:
         shared.share(
             [
-                SharedSound("Online kick", tags=("kick", "punchy")),
+                SharedSound("Online kick", tags=("kick", "punchy"), sub_category="Kick"),
                 SharedSound("Online rain", "FX", "Bo", ("rain", "weather")),
                 SharedSound("Online pad", "Synth", "Cy", ("warm", "soft"), (100, 60)),
+                SharedSound("Online sub", "Bass", "Di", ("deep",)),
             ]
         )
         # About as long as a real download takes.

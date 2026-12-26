@@ -33,7 +33,7 @@ export function KindMenu({ sample, onPick }: Props) {
   return (
     <section
       aria-label="Pick the right kind"
-      className="absolute inset-x-0 bottom-full flex max-h-[calc(100vh-8rem)] flex-col gap-2 overflow-y-auto border-t border-line bg-sidebar px-3.5 py-3 text-xs"
+      className="motion-safe:animate-arrive absolute inset-x-0 bottom-full flex max-h-[calc(100vh-8rem)] flex-col gap-2 overflow-y-auto border-t border-line bg-sidebar px-3.5 py-3 text-xs"
     >
       {KINDS.map(({ name, color, categories, parts }) => {
         // Instruments are not a category of their own, but several.

@@ -1,12 +1,13 @@
 import os
 from pathlib import Path
 
+import numpy as np
 import pytest
 import soundfile
 
 from app import preview
 from app.ingest.audio_file import UnreadableAudioError
-from app.preview import playable_file
+from app.preview import playable_file, shifted_file
 from tests.audio import write_tone
 
 
@@ -64,6 +65,23 @@ def test_the_least_recently_played_copies_are_removed_first(
     playable_file(original, "added", cache)
 
     assert {path.stem for path in cache.iterdir()} == {"added", "oldest", "new"}
+
+
+def test_a_shifted_copy_is_as_long_as_the_original_and_kept(tmp_path: Path) -> None:
+    original = write_tone(tmp_path / "loop.aif", 440, seconds=2)
+    before = original.read_bytes()
+
+    up = shifted_file(original, "a", 12, tmp_path / "cache")
+    down = shifted_file(original, "a", -12, tmp_path / "cache")
+    made = up.stat().st_ino
+
+    for copy, frequency in ((up, 880), (down, 220)):
+        samples, rate = soundfile.read(copy)
+        assert len(samples) == soundfile.info(original).frames
+        loudest = np.abs(np.fft.rfft(samples * np.hanning(len(samples)))).argmax()
+        assert loudest * rate / len(samples) == pytest.approx(frequency, rel=0.01)
+    assert shifted_file(original, "a", 12, tmp_path / "cache").stat().st_ino == made
+    assert original.read_bytes() == before
 
 
 def test_unreadable_audio_is_reported(tmp_path: Path) -> None:

@@ -73,6 +73,10 @@ export function EmptyLibrary({ problem, onUseShared, onChoose }: EmptyLibraryPro
   );
 }
 
+// Also in backend/app/feedback.py. That cannot be asked when the library does not open.
+const FEEDBACK_FORM =
+  "https://docs.google.com/forms/d/e/1FAIpQLSdZ5r7DrFjfsu8aItyFu71GXpmy-7kGxCLF2KGbSSO34OYdNw/viewform";
+
 interface NotOpenedProps {
   error: string;
   /** Left out when only a restart of the app can help. */
@@ -83,7 +87,12 @@ export function NotOpened({ error, onRetry }: NotOpenedProps) {
   const [copied, setCopied] = useState<string | null>(null);
 
   const copy = () => {
-    const details = [error, new Date().toISOString(), navigator.userAgent].join("\n");
+    const details = [
+      error,
+      new Date().toISOString(),
+      navigator.userAgent,
+      `Tell us about it: ${FEEDBACK_FORM}`,
+    ].join("\n");
     navigator.clipboard
       .writeText(details)
       .then(() => {
@@ -117,7 +126,7 @@ export function NotOpened({ error, onRetry }: NotOpenedProps) {
       <p role="status">{copied}</p>
       <p className={TEXT}>
         {onRetry ? "If it happens again, restart the app." : "Close the app and start it again."}{" "}
-        The error details help to find the cause.
+        The error details help to find the cause, and have a link to a form where you can send them.
       </p>
       {/* A newer version may have fixed the cause. */}
       <div className="w-56">

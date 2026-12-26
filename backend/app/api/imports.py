@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.api.dependencies import Database, Runner
+from app.ingest.removal import preview_removal, remove_folder
 from app.ingest.runner import ImportBusyError
 
 router = APIRouter(prefix="/imports")
@@ -33,6 +34,13 @@ class Import(BaseModel):
 class ImportFailure(BaseModel):
     filepath: str
     error: str
+
+
+class RemovalPreview(BaseModel):
+    sounds: int
+    """Sounds that leave the library. Those that are also in another folder stay."""
+    remembered: int
+    """Those of them with the user's own tags, a heart, a collection or a use."""
 
 
 @router.post("", status_code=202)
@@ -70,6 +78,22 @@ def list_failures(import_id: int, database: Database) -> list[ImportFailure]:
         (import_id,),
     )
     return [ImportFailure.model_validate(dict(row)) for row in rows]
+
+
+@router.get("/{import_id}/removal")
+def read_removal(import_id: int, database: Database) -> RemovalPreview:
+    """What removing the folder would do."""
+    _import_or_404(database, import_id)
+    return RemovalPreview.model_validate(preview_removal(database, import_id)._asdict())
+
+
+@router.delete("/{import_id}", status_code=204)
+def remove_import(import_id: int, database: Database, runner: Runner) -> None:
+    """Take the folder and its sounds out of the library. Never touches a file."""
+    _import_or_404(database, import_id)
+    if runner.is_running():
+        raise HTTPException(409, "Wait until the import has ended.")
+    remove_folder(database, import_id)
 
 
 def _import_or_404(database: Database, import_id: int) -> Import:

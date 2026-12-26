@@ -2,7 +2,9 @@ import type { Sample } from "../api/client";
 import { ClickableWaveform } from "./ClickableWaveform";
 import { FavoriteButton } from "./FavoriteButton";
 import { kindColor, untaggedLabel } from "./kinds";
+import { OnlineMark } from "./OnlineMark";
 import { formatBpm, type RowProps } from "./SampleRow";
+import { shownName } from "./shownName";
 import { formatDuration, percent, timePosition } from "./timeScale";
 
 /** A sound in the small window, on two lines. */
@@ -22,9 +24,12 @@ export function SmallRow({ sample, selected, progress, onSelect, onPress, onFavo
       } ${sample.is_missing ? "opacity-50" : ""}`}
     >
       <div className="min-w-0">
-        <p className="truncate font-semibold" title={sample.filepath ?? undefined}>
-          {sample.filename}
-        </p>
+        <div className="flex items-center gap-1.5">
+          <p className="truncate font-semibold" title={sample.filepath ?? sample.filename}>
+            {shownName(sample.filename)}
+          </p>
+          {sample.is_online && <OnlineMark />}
+        </div>
         <p className="mt-0.5 flex items-center gap-2 text-xs text-soft">
           {sample.category && (
             <span
@@ -45,7 +50,7 @@ export function SmallRow({ sample, selected, progress, onSelect, onPress, onFavo
           <ClickableWaveform
             sampleId={sample.id}
             color={color}
-            progress={selected ? progress : undefined}
+            progress={progress}
             onPlayFrom={onSelect}
           />
         </div>
