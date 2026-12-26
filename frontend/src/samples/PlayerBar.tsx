@@ -16,6 +16,7 @@ interface Props {
   player: Player;
   /** What changes when the loop is dragged. Null drags the original. */
   match: Match | null;
+  onSetBpm: () => void;
   onDrag: (original: boolean) => void;
   onFindSimilar: () => void;
   /** Null for a sound that is only online. */
@@ -43,6 +44,7 @@ export function PlayerBar({
   projectBpm,
   player,
   match,
+  onSetBpm,
   onDrag,
   onFindSimilar,
   folder,
@@ -54,6 +56,7 @@ export function PlayerBar({
 }: Props) {
   const license = useLicense(sample.id);
   const color = kindColor(sample.category);
+  const change = match && describeMatch(match);
 
   return (
     <footer
@@ -70,7 +73,15 @@ export function PlayerBar({
         <p className="truncate">
           {TYPE_NAMES[sample.sample_type]}
           {formatDuration(sample.duration_ms)}
-          {previewSpeed(sample, match, projectBpm)}
+          {previewSpeed(sample, change, projectBpm)}
+          {match && projectBpm === null && (
+            <>
+              {" · "}
+              <button onClick={onSetBpm} className="underline hover:text-ink">
+                Set your project's BPM to match loops
+              </button>
+            </>
+          )}
           {sample.category === null && (
             <>
               {" · "}
@@ -150,9 +161,7 @@ export function PlayerBar({
           <span>
             Drag<span className="max-[1120px]:hidden"> into your project</span>
           </span>
-          {match && (
-            <span className="text-xs font-semibold">at {describeMatch(match, projectBpm)}</span>
-          )}
+          {change && <span className="text-xs font-semibold">at {change}</span>}
         </DragButton>
         {/* In a narrower window it would cover the buttons for editing. */}
         {match && (
@@ -198,10 +207,10 @@ function ReportButton({ sampleId }: { sampleId: number }) {
 
 function previewSpeed(
   { sample_type, bpm }: Sample,
-  match: Match | null,
+  change: string | null,
   projectBpm: number | null,
 ): string {
-  if (match) return ` · Previewing at ${describeMatch(match, projectBpm)}`;
+  if (change) return ` · Previewing at ${change}`;
   if (sample_type !== "loop" || projectBpm === null) return "";
   return bpm
     ? ` · Previewing at ${String(projectBpm)} BPM`

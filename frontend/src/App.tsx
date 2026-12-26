@@ -16,7 +16,7 @@ import { useKit } from "./kit/useKit";
 import { MissingNotice } from "./missing/MissingNotice";
 import { useMissingCount } from "./missing/useMissingCount";
 import { ProjectSentence } from "./project/ProjectSentence";
-import { projectBpm } from "./project/useProject";
+import { focusProjectBpm, projectBpm } from "./project/useProject";
 import { filtersInUse, isRanked, NO_FILTERS, toQuery } from "./samples/filters";
 import { FilterSentence } from "./samples/FilterSentence";
 import { KindList } from "./samples/KindList";
@@ -327,6 +327,7 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
               setChanges((count) => count + 1);
             }}
             onFindSimilar={findSimilar}
+            onSetBpm={focusProjectBpm}
             editing={{
               tags,
               collections: collected.collections ?? [],

@@ -1006,6 +1006,8 @@ export interface components {
             speed: number;
             /** Semitones */
             semitones: number;
+            /** Tempo */
+            tempo?: number | null;
             /** Folder */
             folder: string;
         };

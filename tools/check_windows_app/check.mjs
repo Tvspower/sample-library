@@ -266,6 +266,17 @@ function setProject(bpm, key) {
     window.dispatchEvent(new StorageEvent("storage"))`);
 }
 
+/** Chooses between originals and copies for loops, as another window of the app would. */
+function setMatching(on) {
+  return window.evaluate(`localStorage.setItem("match loops", "${on}");
+    window.dispatchEvent(new StorageEvent("storage"))`);
+}
+
+/** Whether a WAV file ends with the part that FL Studio reads the tempo from. */
+function carriesTempo(file) {
+  return readFileSync(file).subarray(-32).toString("latin1").startsWith("acid");
+}
+
 /** Drags the first sound as a loop of 120 BPM in A minor, into a project with another tempo and key. */
 async function dragMatchedLoop() {
   const original = readFileSync(sounds[0]);
@@ -296,7 +307,7 @@ async function dragMatchedLoop() {
   if (!copy?.includes("Matched by Klank") || path.basename(copy) !== name) {
     throw new Error(`Dragging a loop into a project gave ${copy}`);
   }
-  if (readFileSync(copy, "latin1").slice(0, 4) !== "RIFF") throw new Error("The copy is not a WAV file");
+  if (!carriesTempo(copy)) throw new Error("The copy does not carry its tempo");
   if (!readFileSync(sounds[0]).equals(original)) throw new Error("The original changed");
   await setProject("", "");
   await window.click("All sounds");
@@ -393,6 +404,8 @@ try {
   // Before any row is measured, because the filters wrap in a narrower window and push the rows down.
   makeRoomForDragging(app);
   await sleep(1000);
+  // The names of some loops say their BPM, so they would land as copies.
+  await setMatching(false);
   for (const [index, file] of sounds.entries()) {
     const landed = await dragRow(index);
     if (landed !== file) throw new Error(`Dragging ${file} gave ${landed}`);
@@ -436,7 +449,9 @@ try {
   await window.press("Escape");
   await window.press("ArrowDown");
   console.log("ok: finished drags are remembered as recently used");
+  await setMatching(true);
   console.log("ok: dragged a copy that fits the project:", await dragMatchedLoop());
+  await setMatching(false);
   await checkKit();
   await window.press("ArrowDown");
 
@@ -471,8 +486,13 @@ try {
   await window.screenshot(path.join(screenshotFolder, "3-small.png"));
   await noteStops(window);
   const smallWindow = window;
+  await setMatching(true);
   const landed = await dragRow(0);
-  if (landed !== sounds[0]) throw new Error(`Dragging from the small window gave ${landed}`);
+  // It is a loop of 120 BPM by now, and the project's BPM is empty again.
+  const withTempo = `${path.parse(sounds[0]).name} - 120 BPM.wav`;
+  if (!landed || path.basename(landed) !== withTempo || !carriesTempo(landed)) {
+    throw new Error(`Dragging from the small window gave ${landed}`);
+  }
   if (!(await window.evaluate(`document.body.dataset.stopped === "yes"`))) {
     throw new Error("Dragging did not stop the sound");
   }

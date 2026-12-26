@@ -6,7 +6,7 @@ export function MatchSetting() {
   return (
     <Setting
       title="Match loops to my project when I drag them"
-      detail="A copy in your project's BPM and key is saved in the folder for copied collections. Your own file stays the same."
+      detail="You drag a copy in your project's BPM and key, which FL Studio can keep in time. It is saved in the folder for copied collections. Your own file stays the same."
     >
       <Switch
         label="Match loops to my project when I drag them"

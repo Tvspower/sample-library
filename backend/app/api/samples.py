@@ -66,6 +66,8 @@ class MatchRequest(BaseModel):
     speed: float = Field(ge=0.5, le=2)
     """Above 1 makes the loop faster."""
     semitones: int = Field(ge=-12, le=12)
+    tempo: float | None = Field(default=None, gt=0, le=1000)
+    """The project's BPM, or else the loop's own. Stored in the copy, for programs that read it."""
     folder: str
 
 
@@ -232,7 +234,7 @@ def make_matched_copy(sample_id: int, request: MatchRequest, database: Database)
     if found is None:
         raise HTTPException(404, "The sound's file could not be found.")
     path, sha256 = found
-    match = Match(request.speed, request.semitones, drums=sample.category == "Drums")
+    match = Match(request.speed, request.semitones, sample.category == "Drums", request.tempo)
     try:
         copy = matched_copy(path, sha256, match, _match_label(sample, match), folder)
     except UnreadableAudioError as error:
@@ -399,7 +401,7 @@ def _match_label(sample: Sample, match: Match) -> str:
             changes.append(moved + ("m" if mode == "minor" else "maj"))
         else:
             changes.append(f"{match.semitones:+} semitones")
-    return " - ".join(changes) or "copy"
+    return " - ".join(changes) or (f"{sample.bpm:g} BPM" if sample.bpm else "copy")
 
 
 def _prepare_search(database: Database, filters: Filters) -> None:

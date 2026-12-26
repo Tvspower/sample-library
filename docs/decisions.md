@@ -192,3 +192,9 @@ On made-up loops with a known right answer, it came close to that answer, and mo
 That is why drums and sounds with an unsure key keep their pitch, a key never moves more than 6 semitones, and a loop plays at half or double tempo when that is closer. One-shots and sounds longer than 60 seconds are never matched.
 
 Copies go to the folder "Matched by Klank" in the folder for collections. They are never deleted, because saved projects point to them. Imports skip that folder.
+
+## 2026-12-26: Dragged loops carry their tempo
+
+The owner dragged a loop into FL Studio, changed the tempo there, and expected the loop to follow. Klank cannot see that tempo, but FL Studio fits a WAV file to the project when the file says its own tempo. The copies now do, in the `acid` part of the file that many programs read. Its layout has no official description, but the owner's test file with it worked.
+
+So every loop with a known BPM is dragged as a copy, also when no project BPM is set in Klank. The samples then stay the same. An unsure BPM only counts when a project BPM is set, because FL Studio would fit a wrong guess too. A copy at half time carries the BPM of the project, not its own, or FL Studio would double it again.

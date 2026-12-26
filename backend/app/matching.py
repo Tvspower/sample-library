@@ -1,6 +1,7 @@
 """Makes copies of loops that fit a project's tempo and key. The original is only read."""
 
 import hashlib
+import struct
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +32,8 @@ class Match:
     """Above 1 makes the loop faster and shorter."""
     semitones: int
     drums: bool
+    tempo: float | None = None
+    """The BPM at which the result fits, for programs that fit loops to a project themselves."""
 
 
 def matched_copy(original: Path, sha256: str, match: Match, label: str, folder: Path) -> Path:
@@ -39,19 +42,22 @@ def matched_copy(original: Path, sha256: str, match: Match, label: str, folder: 
     Saved projects point to the copies, so they are never changed or deleted.
     """
     # Keeps sounds with the same name apart, and copies from before a tempo was corrected.
-    identity = f"{sha256} {match.speed:.6f} {match.semitones} {match.drums}"
+    identity = f"{sha256} {match.speed:.6f} {match.semitones} {match.drums} {match.tempo}"
     directory = folder / MATCHED_FOLDER / hashlib.sha256(identity.encode()).hexdigest()[:10]
     path = directory / _file_name(original.stem, label, len(str(directory)))
     with _lock:
         if path.exists():
             return path
         audio = load_audio(original)
-        stretched = stretch(audio, match)
+        is_same = match.speed == 1 and match.semitones == 0
+        samples = audio.channels if is_same else stretch(audio, match)
         directory.mkdir(parents=True, exist_ok=True)
         partial = path.with_suffix(".part")
         try:
             # Stretching can push peaks over the limit of whole numbers, which would distort.
-            soundfile.write(partial, stretched, audio.rate, "FLOAT", format="WAV")
+            soundfile.write(partial, samples, audio.rate, "FLOAT", format="WAV")
+            if match.tempo:
+                _store_tempo(partial, match.tempo, len(samples) / audio.rate)
             partial.replace(path)
         finally:
             partial.unlink(missing_ok=True)
@@ -77,6 +83,19 @@ def stretch(audio: Audio, match: Match) -> Samples:
     start = round(context / match.speed)
     matched: Samples = result[start : start + round(length / match.speed)]
     return matched
+
+
+def _store_tempo(path: Path, tempo: float, seconds: float) -> None:
+    """Add the part of a WAV file that FL Studio and others read to fit a loop to a project."""
+    stretches, no_key, always_this = 0x04, 0, 0x8000
+    beats = max(1, round(seconds * tempo / 60))
+    info = struct.pack("<IHHfIHHf", stretches, no_key, always_this, 0, beats, 4, 4, tempo)
+    with path.open("r+b") as file:
+        file.seek(0, 2)
+        file.write(b"acid" + struct.pack("<I", len(info)) + info)
+        size = file.tell() - 8
+        file.seek(4)
+        file.write(struct.pack("<I", size))
 
 
 def _file_name(stem: str, label: str, directory_length: int) -> str:

@@ -1,3 +1,4 @@
+import type { Match } from "../project/match";
 import type { components } from "./schema";
 
 export type Sample = components["schemas"]["Sample"];
@@ -137,15 +138,14 @@ export async function fetchNewKit(keep: number[], skip: number[], projectKey: st
 /** Gives the path of a copy with another tempo or pitch, for a project to keep. */
 export async function makeMatchedCopy(
   sampleId: number,
-  speed: number,
-  semitones: number,
+  { speed, semitones, tempo }: Match,
   folder: string,
 ): Promise<string> {
   const path = `/api/samples/${String(sampleId)}/matched`;
   const { filepath } = await fetchJson<{ filepath: string }>(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ speed, semitones, folder }),
+    body: JSON.stringify({ speed, semitones, tempo, folder }),
   });
   return filepath;
 }

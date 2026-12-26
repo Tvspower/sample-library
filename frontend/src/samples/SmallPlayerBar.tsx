@@ -12,6 +12,7 @@ interface Props {
   player: Player;
   /** What changes when the loop is dragged. Null drags the original. */
   match: Match | null;
+  onSetBpm: () => void;
   onDrag: (original: boolean) => void;
   onFindSimilar: () => void;
   pickingKind: boolean;
@@ -25,6 +26,7 @@ export function SmallPlayerBar({
   projectBpm,
   player,
   match,
+  onSetBpm,
   onDrag,
   onFindSimilar,
   pickingKind,
@@ -36,7 +38,8 @@ export function SmallPlayerBar({
   if (sample.sample_type === "loop" && projectBpm !== null) {
     state = sample.bpm ? `At ${String(projectBpm)} BPM` : "BPM unknown";
   }
-  if (match) state = `At ${describeMatch(match, projectBpm)}`;
+  const change = match && describeMatch(match);
+  if (change) state = `At ${change}`;
   if (player.failed) state = sample.is_online ? "Could not be downloaded." : "Could not be played.";
   if (sample.is_missing) state = "The file is missing. The full window can look for it.";
 
@@ -87,11 +90,16 @@ export function SmallPlayerBar({
           </div>
           {/* The two buttons beside it leave room for a line of its own, where it fits. */}
           {match && state && <State text={state} failed={player.failed} />}
+          {match && !state && (
+            <button onClick={onSetBpm} className="mt-0.5 block text-xs text-soft underline">
+              Set your project's BPM
+            </button>
+          )}
         </div>
         {!sample.is_missing && (
           <div className="flex shrink-0 flex-col gap-1">
             <DragButton
-              title={match ? `At ${describeMatch(match, projectBpm)}` : undefined}
+              title={change ? `At ${change}` : undefined}
               onDrag={() => {
                 onDrag(false);
               }}

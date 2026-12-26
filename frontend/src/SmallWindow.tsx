@@ -1,8 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { useFolderDrop } from "./imports/useFolderDrop";
 import { ProjectSentence } from "./project/ProjectSentence";
-import { projectBpm } from "./project/useProject";
+import { focusProjectBpm, projectBpm } from "./project/useProject";
 import { FilterLabels } from "./samples/FilterLabels";
 import { FiltersButton } from "./samples/FiltersButton";
 import { toQuery } from "./samples/filters";
@@ -83,6 +84,13 @@ export function SmallWindow() {
         projectBpm={projectBpm(filters.project)}
         projectKey={filters.project.key}
         onFindSimilar={findSimilar}
+        onSetBpm={() => {
+          // The field is only there while the filters are open.
+          flushSync(() => {
+            setFiltersOpen(true);
+          });
+          focusProjectBpm();
+        }}
       >
         <NoMatches filters={settled} onChange={setFilters} />
       </SampleList>

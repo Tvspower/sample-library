@@ -6,6 +6,10 @@ export interface Match {
   /** Above 1 makes the loop faster. */
   speed: number;
   semitones: number;
+  /** The BPM that programs such as FL Studio start from when they fit the loop to a project. */
+  tempo: number | null;
+  /** The BPM that the loop gets, such as 110 in a project of 220. Null without a project's BPM. */
+  bpm: number | null;
 }
 
 // The backend refuses longer ones. They are songs, not loops.
@@ -20,10 +24,14 @@ export function matchOf(
   projectKey: string,
 ): Match | null {
   if (sample.sample_type !== "loop" || sample.duration_ms > LONGEST_MS) return null;
+  const { bpm, bpm_unsure } = sample;
   const exact = matchingSpeed(sample, projectBpm);
   const speed = Math.abs(exact - 1) < SAME_SPEED ? 1 : exact;
   const semitones = matchingSemitones(sample, projectKey);
-  return speed === 1 && semitones === 0 ? null : { speed, semitones };
+  // A wrong guess would make those programs spoil a loop that was fine.
+  const tempo = bpm ? (projectBpm ?? (bpm_unsure ? null : bpm)) : null;
+  if (speed === 1 && semitones === 0 && tempo === null) return null;
+  return { speed, semitones, tempo, bpm: bpm && projectBpm !== null ? bpm * exact : null };
 }
 
 /** The speed at which a loop goes with the project. A loop at half or double its BPM goes too. */
@@ -47,10 +55,14 @@ function majorRoot(key: string): number {
   return ROOTS.indexOf(root) + (mode === "minor" ? 3 : 0);
 }
 
-/** Such as "140 BPM, +3 semitones". */
-export function describeMatch({ speed, semitones }: Match, projectBpm: number | null): string {
+/** Such as "110 BPM (half time), +3 semitones". Empty when only another program will fit the loop. */
+export function describeMatch({ semitones, tempo, bpm }: Match): string {
   const changes = [];
-  if (speed !== 1) changes.push(`${String(projectBpm)} BPM`);
+  if (bpm !== null && tempo !== null) {
+    const times = Math.round((tempo / bpm) * 100) / 100;
+    const note = times === 2 ? " (half time)" : times === 0.5 ? " (double time)" : "";
+    changes.push(`${String(Math.round(bpm * 10) / 10)} BPM${note}`);
+  }
   if (semitones !== 0) {
     const count = Math.abs(semitones);
     changes.push(

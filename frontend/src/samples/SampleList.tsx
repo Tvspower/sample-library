@@ -65,6 +65,8 @@ interface Props {
   /** A sound may now count for other filters. */
   onChanged?: () => void;
   onFindSimilar: (sample: Sample) => void;
+  /** Takes the user to the field for the project's BPM. */
+  onSetBpm: () => void;
   /** Without this, the list is drawn for the small window. */
   editing?: Editing;
 }
@@ -83,8 +85,8 @@ interface Editing {
 }
 
 /** The path of a copy that fits the project. */
-async function copyOf({ id }: Sample, { speed, semitones }: Match): Promise<string> {
-  return makeMatchedCopy(id, speed, semitones, await findFlStudioFolder());
+async function copyOf({ id }: Sample, match: Match): Promise<string> {
+  return makeMatchedCopy(id, match, await findFlStudioFolder());
 }
 
 export function SampleList({
@@ -95,6 +97,7 @@ export function SampleList({
   children,
   onChanged,
   onFindSimilar,
+  onSetBpm,
   editing,
 }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
@@ -517,6 +520,7 @@ export function SampleList({
             projectBpm={projectBpm}
             player={player}
             match={matchFor(selectedSample)}
+            onSetBpm={onSetBpm}
             onDrag={(original) => {
               dragOne(selectedSample, original);
             }}
@@ -565,6 +569,7 @@ export function SampleList({
             projectBpm={projectBpm}
             player={player}
             match={matchFor(selectedSample)}
+            onSetBpm={onSetBpm}
             onDrag={(original) => {
               dragOne(selectedSample, original);
             }}

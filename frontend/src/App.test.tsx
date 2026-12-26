@@ -1869,12 +1869,11 @@ describe("dragging loops in the project's BPM and key", () => {
     await waitFor(() => {
       expect(dragged()).toEqual(["D:\\Klank\\Matched by Klank\\1a\\loop - 110 BPM.wav"]);
     });
-    expect(matches).toEqual([{ speed: 1.1, semitones, folder: "D:\\Klank" }]);
+    expect(matches).toEqual([{ speed: 1.1, semitones, tempo: 110, folder: "D:\\Klank" }]);
   });
 
   test.each([
     ["a one-shot", { ...loop, sample_type: "one_shot" }],
-    ["a loop that fits already", { ...loop, bpm: 55, key: "A minor" }],
     ["a loop without BPM or key", { ...loop, bpm: null }],
     ["a song", { ...loop, duration_ms: 61_000 }],
   ] as const)("the original is dragged for %s", async (_, changes) => {
@@ -1885,6 +1884,47 @@ describe("dragging loops in the project's BPM and key", () => {
     expect(dragged()).toEqual(["D:\\Pack\\sound.wav"]);
     press("ArrowDown");
     expect(screen.queryByText("Original")).toBeNull();
+  });
+
+  test.each([
+    ["half time", "220", { bpm: 120 }, 220, "at 110 BPM (half time)"],
+    ["double time", "60", { bpm: 100 }, 60, "at 120 BPM (double time)"],
+    ["a loop that fits already", "110", { bpm: 110 }, 110, "at 110 BPM"],
+    ["an unsure BPM", "110", { bpm: 100, bpm_unsure: true }, 110, "at 110 BPM"],
+  ])("the button says what the project gets: %s", async (_, project, changes, tempo, text) => {
+    localStorage.setItem("project BPM", project);
+    samples = [sample(1, "loop.wav", { ...loop, ...changes })];
+    render(<App />);
+    fireEvent.click(await screen.findByText("loop.wav"));
+    press("ArrowDown");
+    const button = screen.getByText(text);
+    fireEvent.dragStart(button);
+
+    await waitFor(() => {
+      expect(matches).toMatchObject([{ tempo }]);
+    });
+  });
+
+  test("without a project BPM, a loop carries its own, and a hint leads to the field", async () => {
+    localStorage.setItem("project BPM", "");
+    samples = [sample(1, "loop.wav", loop), sample(2, "unsure.wav", { ...loop, bpm_unsure: true })];
+    const { unmount } = render(<App />);
+    dragOut(await screen.findByText("loop.wav"));
+    await waitFor(() => {
+      expect(matches).toEqual([{ speed: 1, semitones: 0, tempo: 100, folder: "D:\\Klank" }]);
+    });
+    press("ArrowDown");
+    fireEvent.click(screen.getByText("Set your project's BPM to match loops"));
+    expect(document.activeElement).toBe(screen.getByLabelText("Project BPM"));
+    unmount();
+
+    render(<SmallWindow />);
+    const [, unsure] = await screen.findAllByRole("option");
+    press("ArrowDown");
+    fireEvent.click(screen.getByText("Set your project's BPM"));
+    expect(document.activeElement).toBe(screen.getByLabelText("Project BPM"));
+    if (unsure) dragOut(unsure);
+    expect(dragged().at(-1)).toBe("D:\\Pack\\unsure.wav");
   });
 
   test("a loop that is let go too early, or cannot be copied, says so and is not dragged", async () => {

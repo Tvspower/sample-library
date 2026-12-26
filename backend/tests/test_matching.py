@@ -1,4 +1,5 @@
 import sqlite3
+import struct
 from pathlib import Path
 
 import numpy as np
@@ -99,6 +100,30 @@ def test_a_copy_is_made_once_and_the_original_stays(
     assert (again, copy.stat().st_mtime_ns) == (str(copy), made)
     assert [path.name for path in copy.parent.iterdir()] == [copy.name]
     assert original.read_bytes() == before
+
+
+def test_a_copy_carries_its_tempo(
+    client: TestClient, library: sqlite3.Connection, tmp_path: Path
+) -> None:
+    original = tmp_path / "Dusty.wav"
+    sample_id = add_loop(library, original)
+    request = {"speed": 1, "semitones": 0, "tempo": 120, "folder": str(tmp_path)}
+
+    answer = client.post(f"/api/samples/{sample_id}/matched", json=request)
+
+    copy = Path(answer.json()["filepath"])
+    assert copy.name == "Dusty - 120 BPM.wav"
+    assert np.array_equal(soundfile.read(copy)[0], soundfile.read(original)[0])
+    data = copy.read_bytes()
+    chunks = {}
+    start = 12
+    while start < len(data):
+        name, size = struct.unpack_from("<4sI", data, start)
+        chunks[name] = data[start + 8 : start + 8 + size]
+        start += 8 + size + size % 2
+    assert start == len(data) == struct.unpack_from("<I", data, 4)[0] + 8
+    *_, beats, _, _, tempo = struct.unpack("<IHHfIHHf", chunks[b"acid"])
+    assert (beats, tempo) == (4, 120)
 
 
 def test_a_corrected_tempo_gives_another_copy(
