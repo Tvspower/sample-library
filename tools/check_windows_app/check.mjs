@@ -310,6 +310,11 @@ async function dragMatchedLoop() {
   if (!carriesTempo(copy)) throw new Error("The copy does not carry its tempo");
   if (!readFileSync(sounds[0]).equals(original)) throw new Error("The original changed");
   await setProject("", "");
+  await waitFor("the hint about the project's BPM", () => window.shows("Set your project's BPM"));
+  const own = await dragElement(window, app, screenshotFolder, "[aria-label='Selected sound'] [draggable]");
+  if (!own || path.basename(own) !== `${path.parse(sounds[0]).name} - 120 BPM.wav` || !carriesTempo(own)) {
+    throw new Error(`Dragging a loop without a project's BPM gave ${own}`);
+  }
   await window.click("All sounds");
   await waitFor("all sounds after the matched drag", () =>
     window.evaluate(`document.querySelectorAll("[role=option] [title]")[1]?.innerText === ${JSON.stringify(path.basename(sounds[1]))}`),
@@ -486,13 +491,8 @@ try {
   await window.screenshot(path.join(screenshotFolder, "3-small.png"));
   await noteStops(window);
   const smallWindow = window;
-  await setMatching(true);
   const landed = await dragRow(0);
-  // It is a loop of 120 BPM by now, and the project's BPM is empty again.
-  const withTempo = `${path.parse(sounds[0]).name} - 120 BPM.wav`;
-  if (!landed || path.basename(landed) !== withTempo || !carriesTempo(landed)) {
-    throw new Error(`Dragging from the small window gave ${landed}`);
-  }
+  if (landed !== sounds[0]) throw new Error(`Dragging from the small window gave ${landed}`);
   if (!(await window.evaluate(`document.body.dataset.stopped === "yes"`))) {
     throw new Error("Dragging did not stop the sound");
   }

@@ -14,7 +14,7 @@
   <a href="#what-it-does">What it does</a> ·
   <a href="#get-started">Get started</a> ·
   <a href="#good-to-know">Good to know</a> ·
-  <a href="#coming-next">Coming next</a> ·
+  <a href="#changes">Changes</a> ·
   <a href="#for-developers">For developers</a>
 </p>
 
@@ -25,8 +25,9 @@
 - **Tags:** gives each sound a kind, such as kick, 808, pad or riser, and a tempo and key where it can find them.
 - **Search:** by name, kind, key or BPM. You can also describe a sound, such as "dusty vinyl snare", and press Enter.
 - **Find similar:** lists the sounds in your library that are closest to the one you selected.
-- **Project tempo and key:** enter or tap your BPM, and loops preview at that tempo. **Fits my project** hides loops that are too far from your tempo, and sounds in a key that doesn't fit.
-- **Drag and drop:** drag a sound from Klank into your project. Your DAW gets the original file, not a copy.
+- **Project tempo and key:** enter or tap your BPM and pick your key, and loops play and land in your project that way. **Fits my project** hides loops that are too far from your tempo, and sounds in a key that doesn't fit.
+- **Drag and drop:** drag one or several sounds from Klank into your project. Loops land as a copy that fits its tempo and key, and **Original** gives you the untouched file.
+- **Kit maker:** picks a kick, snare, hi-hat and bass that go together, which you can play as a beat and drag out.
 - **Favorites and collections:** a collection can be copied to a normal folder, which you can add to your DAW's browser.
 - **Credits:** saves a list for a collection, with the author and license of each sound where they are known.
 - **New sounds:** files you add to your folders appear in Klank after a few seconds.
@@ -103,13 +104,7 @@ Uninstall Klank in Windows' settings. Your library's database stays unless you t
 
 </details>
 
-## Coming next
-
-These are in progress and may still change.
-
-- Loops that land in your project's tempo and key
-- A kit maker that picks a kick, snare, hi-hat and bass that go together
-- Browsing by folder, and dragging several sounds at once
+## Changes
 
 [CHANGELOG.md](CHANGELOG.md) has what changed in each version. For ideas and bugs, [open an issue](https://github.com/Duxlol/Klank-sample-library/issues).
 
