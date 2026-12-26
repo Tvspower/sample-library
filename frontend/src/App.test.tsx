@@ -306,6 +306,14 @@ function respond(url: URL, init?: RequestInit): Response {
       { author: null, license_id: null, license_url: null, sounds: 1 },
     ]);
   }
+  if (path === "/api/feedback") {
+    const versions = `Klank ${String(url.searchParams.get("version"))}, Windows 11`;
+    return Response.json({ versions, form: "https://form.test/a", github: "https://git.test/b" });
+  }
+  if (path === "/api/feedback/form") return new Response(null, { status: 204 });
+  if (path === "/api/feedback/github") {
+    return Response.json({ detail: "Your browser could not be opened." }, { status: 503 });
+  }
   if (path.endsWith("/report")) return new Response(null, { status: 204 });
   if (path === "/api/shared-library") {
     if (init?.method === "PUT") shared = { ...shared, state: "adding", done: 2000, total: 80000 };
@@ -1411,6 +1419,7 @@ test("the error details can be copied, and trying again opens the library", asyn
   fireEvent.click(await screen.findByText("Copy error details"));
   expect(await screen.findByText("Copied.")).toBeTruthy();
   expect(writeText.mock.calls[0]?.[0]).toContain("The backend is not running.");
+  expect(writeText.mock.calls[0]?.[0]).toContain("https://docs.google.com/forms/");
 
   vi.stubGlobal("fetch", working);
   fireEvent.click(screen.getByText("Try again"));
@@ -1733,6 +1742,38 @@ test("the settings show the version and look for an update", async () => {
   check();
   expect(await screen.findByText("Version 0.3.0 is out. Install it on the left.")).toBeTruthy();
   expect(await screen.findByRole("button", { name: "Update available" })).toBeTruthy();
+});
+
+test("feedback shows what is filled in, and gives the link if the browser does not open", async () => {
+  // jsdom has no windows inside the page.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  vi.stubGlobal("isTauri", true);
+  vi.stubGlobal("__TAURI_INTERNALS__", {
+    invoke: (command: string) => {
+      if (command === "plugin:app|version") return Promise.resolve("0.2.0");
+      return Promise.resolve(command === "find_update" ? null : HOTKEY);
+    },
+  });
+  render(<App />);
+  await screen.findByText("kick a.wav");
+  openSettings();
+  fireEvent.click(await screen.findByRole("button", { name: "Send feedback" }));
+  const feedback = within(screen.getByRole("dialog", { name: "Send feedback" }));
+  expect(await feedback.findByText("Klank 0.2.0, Windows 11")).toBeTruthy();
+  expect(requests).not.toContain("/api/feedback/form?version=0.2.0");
+
+  fireEvent.click(feedback.getByRole("button", { name: "Use GitHub instead" }));
+  expect(await feedback.findByText("Your browser could not be opened.")).toBeTruthy();
+  expect(feedback.getByText("https://git.test/b")).toBeTruthy();
+
+  fireEvent.click(feedback.getByRole("button", { name: "Open the form" }));
+  await waitFor(() => {
+    expect(requests).toContain("/api/feedback/form?version=0.2.0");
+  });
+  expect(feedback.queryByRole("alert")).toBeNull();
+  expect(feedback.queryByText("https://git.test/b")).toBeNull();
 });
 
 test("the settings open the notes of every version, and of an update that is waiting", async () => {

@@ -7,6 +7,7 @@ import { ImportPanel } from "../imports/ImportPanel";
 import { SharedLibrarySetting } from "../shared/SharedLibrarySetting";
 import type { SharedLibrary } from "../shared/useSharedLibrary";
 import { BackgroundSettings } from "./BackgroundSettings";
+import { FeedbackSetting } from "./FeedbackSetting";
 import { FlStudioFolderSetting } from "./FlStudioFolderSetting";
 import { HotkeySetting } from "./HotkeySetting";
 import { MatchSetting } from "./MatchSetting";
@@ -80,6 +81,7 @@ export function Settings({
           </SettingGroup>
           <SettingGroup title="App">
             <BackgroundSettings />
+            <FeedbackSetting />
             <VersionSetting onUpdateFound={onUpdateFound} />
           </SettingGroup>
         </>

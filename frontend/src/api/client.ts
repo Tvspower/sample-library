@@ -18,6 +18,7 @@ export type ImportFailure = components["schemas"]["ImportFailure"];
 export type OptionCount = components["schemas"]["OptionCount"];
 export type FilterCounts = components["schemas"]["FilterCounts"];
 export type AnalysisStatus = components["schemas"]["AnalysisStatus"];
+export type FeedbackLinks = components["schemas"]["Feedback"];
 export type SharedMaker = components["schemas"]["Maker"];
 export type SharedLibraryStatus = components["schemas"]["SharedLibraryStatus"];
 
@@ -268,6 +269,17 @@ export function turnSharedLibrary(on: boolean) {
 
 export function fetchSharedMakers() {
   return fetchJson<SharedMaker[]>("/api/shared-library/makers");
+}
+
+/** The web pages for feedback, with the versions filled in. */
+export function fetchFeedbackLinks(version: string) {
+  return fetchJson<FeedbackLinks>(`/api/feedback?${new URLSearchParams({ version }).toString()}`);
+}
+
+/** Opens one of the pages in the browser. */
+export async function openFeedbackPage(page: "form" | "github", version: string) {
+  const query = new URLSearchParams({ version }).toString();
+  await request(`/api/feedback/${page}?${query}`, { method: "POST" });
 }
 
 /** The folder that collections were copied to last. */

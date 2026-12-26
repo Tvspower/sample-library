@@ -11,6 +11,7 @@ from app.analysis.tagger import TaggerFiles
 from app.api import (
     analysis,
     collections,
+    feedback,
     fl_studio,
     folders,
     health,
@@ -98,4 +99,5 @@ app.include_router(collections.router, prefix="/api")
 app.include_router(kits.router, prefix="/api")
 app.include_router(analysis.router, prefix="/api")
 app.include_router(fl_studio.router, prefix="/api")
+app.include_router(feedback.router, prefix="/api")
 app.include_router(shared_library.router, prefix="/api")
