@@ -8,6 +8,7 @@ import { KEYS } from "../samples/keys";
 import { PlayIcon } from "../samples/PlayButton";
 import { usePlayer } from "../samples/usePlayer";
 import { KitRow } from "./KitRow";
+import { SaveKit } from "./SaveKit";
 import { filled } from "./slots";
 import { useBeat } from "./useBeat";
 import type { KitState } from "./useKit";
@@ -17,7 +18,7 @@ const BETWEEN_SLIDES_MS = 50;
 const BUTTON =
   "h-9 rounded-lg bg-raised px-3 whitespace-nowrap hover:bg-selected disabled:opacity-50";
 
-/** About downloading some sounds of a kit. */
+/** About downloading or saving some sounds of a kit. */
 interface Notice {
   about: Sample[];
   text: string;
@@ -27,19 +28,23 @@ interface Props {
   kit: KitState;
   project: Project;
   onProject: (changes: Partial<Project>) => void;
+  /** The kit is in a new collection. */
+  onSaved: () => void;
   onClose: () => void;
 }
 
 /** Takes the place of the list of sounds in the full window. */
-export function KitMaker({ kit, project, onProject, onClose }: Props) {
+export function KitMaker({ kit, project, onProject, onSaved, onClose }: Props) {
   const { pieces, kept } = kit;
   const parts = filled(pieces ?? []);
+  const samples = parts.map(({ sample }) => sample);
   const beat = useBeat(parts, projectBpm(project) ?? USUAL_BPM);
   const player = usePlayer(null, "");
   const [lastPlayed, setLastPlayed] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** Whether the whole kit was new, and not one swapped sound. */
   const [allNew, setAllNew] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const playOne = (sample: Sample, position = 0) => {
@@ -117,7 +122,10 @@ export function KitMaker({ kit, project, onProject, onClose }: Props) {
   }, [onlineIds]);
 
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key === "Escape") onClose();
+    if (event.key === "Escape") {
+      if (saving) setSaving(false);
+      else onClose();
+    }
     if (event.key !== " " || event.target instanceof HTMLButtonElement) return;
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
       return;
@@ -223,7 +231,10 @@ export function KitMaker({ kit, project, onProject, onClose }: Props) {
           </p>
         )}
       </div>
-      <footer aria-label="Kit" className="flex shrink-0 items-center gap-2 bg-bar px-5 py-3.5">
+      <footer
+        aria-label="Kit"
+        className="relative flex shrink-0 items-center gap-2 bg-bar px-5 py-3.5"
+      >
         <button
           aria-label={beat.playing ? "Stop the kit" : "Play the kit"}
           disabled={parts.length === 0}
@@ -246,12 +257,33 @@ export function KitMaker({ kit, project, onProject, onClose }: Props) {
         <button disabled={!kit.canGoBack} onClick={kit.goBack} className={`${BUTTON} h-11`}>
           Back
         </button>
+        <button
+          aria-expanded={saving}
+          disabled={parts.length === 0}
+          onClick={() => {
+            setSaving(!saving);
+          }}
+          className={`${BUTTON} h-11`}
+        >
+          Save kit
+        </button>
+        {saving && (
+          <SaveKit
+            samples={samples}
+            onSaved={(name) => {
+              setSaving(false);
+              setProblem(null);
+              setNotice({ about: samples, text: `Saved as “${name}”, under Collections.` });
+              onSaved();
+            }}
+          />
+        )}
         {isTauri() && parts.length > 0 && (
           <div
             draggable
             onDragStart={(event) => {
               event.preventDefault();
-              drag(parts.map(({ sample }) => sample));
+              drag(samples);
             }}
             className="ml-auto flex h-14 shrink-0 cursor-grab items-center rounded-xl bg-ink px-5 font-bold text-window"
           >
