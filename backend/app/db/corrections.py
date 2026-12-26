@@ -58,7 +58,10 @@ def save_correction(
     category: str | None,
     sub_category: str | None,
 ) -> None:
-    """Save a correction to a sound that now has this category and sub-category."""
+    """Save a correction to a sound that now has this category and sub-category.
+
+    The caller commits, because several sounds can be corrected together.
+    """
     changed = correction.model_fields_set
     values: dict[str, str | None] = {}
     if changed & {"category", "sub_category"}:
@@ -73,21 +76,20 @@ def save_correction(
         root, mode = correction.key.split() if correction.key else (None, None)
         values["key_root"], values["key_mode"] = root, mode
 
-    with connection:
-        for field in correction.automatic:
-            for stored in STORED_FIELDS[field]:
-                connection.execute(
-                    "DELETE FROM user_overrides WHERE sample_id = ? AND field = ?",
-                    (sample_id, stored),
-                )
-        connection.executemany(
-            "INSERT OR REPLACE INTO user_overrides (sample_id, field, value) VALUES (?, ?, ?)",
-            [(sample_id, field, value) for field, value in values.items()],
-        )
-        for tag in correction.add_tags:
-            _add_tag(connection, sample_id, tag)
-        for tag in correction.remove_tags:
-            _remove_tag(connection, sample_id, tag)
+    for field in correction.automatic:
+        for stored in STORED_FIELDS[field]:
+            connection.execute(
+                "DELETE FROM user_overrides WHERE sample_id = ? AND field = ?",
+                (sample_id, stored),
+            )
+    connection.executemany(
+        "INSERT OR REPLACE INTO user_overrides (sample_id, field, value) VALUES (?, ?, ?)",
+        [(sample_id, field, value) for field, value in values.items()],
+    )
+    for tag in correction.add_tags:
+        _add_tag(connection, sample_id, tag)
+    for tag in correction.remove_tags:
+        _remove_tag(connection, sample_id, tag)
 
 
 def _corrected_category(

@@ -41,6 +41,7 @@ class SharedSound:
     tags: tuple[str, ...] = ("dusty",)
     vector: tuple[int, int] = (127, 0)
     version: str = ANALYSIS_VERSION
+    sub_category: str | None = None
     audio: bytes = field(init=False)
     preview: bytes = field(init=False)
 
@@ -82,7 +83,8 @@ def write_list(path: Path, sounds: list[SharedSound]) -> Path:
                 "minor",
                 0.9,
             )
-            analysis += (sound.category, None, 0.9, -1.0, -9.0, 0, 0, sound.version, MODEL_ID)
+            analysis += (sound.category, sound.sub_category, 0.9, -1.0, -9.0, 0, 0)
+            analysis += (sound.version, MODEL_ID)
             values = (*values, *analysis, vector.tobytes())
             connection.execute(f"INSERT INTO sounds VALUES ({', '.join('?' * 28)})", values)  # noqa: S608
             connection.execute(

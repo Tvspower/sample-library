@@ -229,6 +229,24 @@
             "description": "The id of a collection."
           },
           {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only show sounds in this folder or in its own folders.",
+              "title": "Folder"
+            },
+            "description": "Only show sounds in this folder or in its own folders."
+          },
+          {
             "name": "recently_used",
             "in": "query",
             "required": false,
@@ -300,6 +318,43 @@
               "default": 0,
               "title": "Offset"
             }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "newest",
+                    "bpm",
+                    "random"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sorted by name without this, or recently used sounds by when they were used. \"newest\" was added to the library last.",
+              "title": "Sort"
+            },
+            "description": "Sorted by name without this, or recently used sounds by when they were used. \"newest\" was added to the library last."
+          },
+          {
+            "name": "seed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMaximum": 2147483648,
+              "description": "Each gives another random order.",
+              "default": 0,
+              "title": "Seed"
+            },
+            "description": "Each gives another random order."
           }
         ],
         "responses": {
@@ -531,6 +586,24 @@
               "title": "Collection"
             },
             "description": "The id of a collection."
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only show sounds in this folder or in its own folders.",
+              "title": "Folder"
+            },
+            "description": "Only show sounds in this folder or in its own folders."
           },
           {
             "name": "recently_used",
@@ -812,6 +885,24 @@
               "title": "Collection"
             },
             "description": "The id of a collection."
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only show sounds in this folder or in its own folders.",
+              "title": "Folder"
+            },
+            "description": "Only show sounds in this folder or in its own folders."
           },
           {
             "name": "recently_used",
@@ -1097,6 +1188,24 @@
               "title": "Collection"
             },
             "description": "The id of a collection."
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only show sounds in this folder or in its own folders.",
+              "title": "Folder"
+            },
+            "description": "Only show sounds in this folder or in its own folders."
           },
           {
             "name": "recently_used",
@@ -1423,6 +1532,24 @@
             "description": "The id of a collection."
           },
           {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only show sounds in this folder or in its own folders.",
+              "title": "Folder"
+            },
+            "description": "Only show sounds in this folder or in its own folders."
+          },
+          {
             "name": "recently_used",
             "in": "query",
             "required": false,
@@ -1733,10 +1860,60 @@
         }
       }
     },
+    "/api/samples/{sample_id}/matched": {
+      "post": {
+        "summary": "Make Matched Copy",
+        "description": "Copy a loop with another tempo or pitch, or find the copy that was made before.",
+        "operationId": "make_matched_copy_api_samples__sample_id__matched_post",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sample Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchedCopy"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/samples/{sample_id}/audio": {
       "get": {
         "summary": "Read Audio",
-        "description": "The sound as the window can play it. Supports byte ranges.\n\nThis is a smaller version of a sound that is only online.",
+        "description": "The sound as the window can play it, or higher or lower. Supports byte ranges.\n\nThis is a smaller version of a sound that is only online.",
         "operationId": "read_audio_api_samples__sample_id__audio_get",
         "parameters": [
           {
@@ -1746,6 +1923,18 @@
             "schema": {
               "type": "integer",
               "title": "Sample Id"
+            }
+          },
+          {
+            "name": "semitones",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 12,
+              "minimum": -12,
+              "default": 0,
+              "title": "Semitones"
             }
           }
         ],
@@ -1919,6 +2108,191 @@
         }
       }
     },
+    "/api/folders": {
+      "get": {
+        "summary": "Read Folder",
+        "description": "List the folders to choose from, by what the library knows. Does not read the disk.",
+        "operationId": "read_folder_api_folders_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/selection/favorite": {
+      "post": {
+        "summary": "Set Favorites",
+        "operationId": "set_favorites_api_selection_favorite_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FavoriteSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/selection/collect": {
+      "post": {
+        "summary": "Collect",
+        "description": "Add the sounds to a collection. Those that are in it already stay.",
+        "operationId": "collect_api_selection_collect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/selection/correct": {
+      "post": {
+        "summary": "Correct",
+        "description": "Save the same corrections for every sound, or for none if one of them is refused.",
+        "operationId": "correct_api_selection_correct_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Sample"
+                  },
+                  "type": "array",
+                  "title": "Response Correct Api Selection Correct Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/selection/drags": {
+      "post": {
+        "summary": "Record Drags",
+        "description": "Remember that the sounds were dragged out of the app together, just now.",
+        "operationId": "record_drags_api_selection_drags_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Selection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/imports": {
       "get": {
         "summary": "List Imports",
@@ -2047,6 +2421,79 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{import_id}/removal": {
+      "get": {
+        "summary": "Read Removal",
+        "description": "What removing the folder would do.",
+        "operationId": "read_removal_api_imports__import_id__removal_get",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Import Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovalPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{import_id}": {
+      "delete": {
+        "summary": "Remove Import",
+        "description": "Take the folder and its sounds out of the library. Never touches a file.",
+        "operationId": "remove_import_api_imports__import_id__delete",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Import Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -2329,6 +2776,87 @@
         }
       }
     },
+    "/api/kits/new": {
+      "get": {
+        "summary": "Make Kit",
+        "description": "Pick sounds that go together, differently each time. Nothing is saved.",
+        "operationId": "make_kit_api_kits_new_get",
+        "parameters": [
+          {
+            "name": "keep",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "description": "The ids of sounds that stay in the kit.",
+              "default": [],
+              "title": "Keep"
+            },
+            "description": "The ids of sounds that stay in the kit."
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 500,
+              "description": "The ids of sounds to use only if there is nothing else.",
+              "default": [],
+              "title": "Skip"
+            },
+            "description": "The ids of sounds to use only if there is nothing else."
+          },
+          {
+            "name": "project_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(C|C#|D|D#|E|F|F#|G|G#|A|A#|B) (major|minor)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prefer a bass that goes with this key.",
+              "title": "Project Key"
+            },
+            "description": "Prefer a bass that goes with this key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Kit"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/analysis": {
       "get": {
         "summary": "Read Status",
@@ -2428,6 +2956,93 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/feedback": {
+      "get": {
+        "summary": "Read Feedback Links",
+        "operationId": "read_feedback_links_api_feedback_get",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.+-]{1,40}$",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/feedback/{page}": {
+      "post": {
+        "summary": "Open Feedback Page",
+        "description": "Open one of the pages in the user's browser.",
+        "operationId": "open_feedback_page_api_feedback__page__post",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "form",
+                "github"
+              ],
+              "type": "string",
+              "title": "Page"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.+-]{1,40}$",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -2627,6 +3242,29 @@
         ],
         "title": "CategoryCount"
       },
+      "CollectSelection": {
+        "properties": {
+          "sample_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Sample Ids"
+          },
+          "collection_id": {
+            "type": "integer",
+            "title": "Collection Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample_ids",
+          "collection_id"
+        ],
+        "title": "CollectSelection"
+      },
       "Collection": {
         "properties": {
           "id": {
@@ -2751,6 +3389,28 @@
           "folder"
         ],
         "title": "CopyRequest"
+      },
+      "CorrectSelection": {
+        "properties": {
+          "sample_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Sample Ids"
+          },
+          "correction": {
+            "$ref": "#/components/schemas/Correction"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample_ids",
+          "correction"
+        ],
+        "title": "CorrectSelection"
       },
       "Correction": {
         "properties": {
@@ -2921,6 +3581,52 @@
         ],
         "title": "CreditsRequest"
       },
+      "FavoriteSelection": {
+        "properties": {
+          "sample_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Sample Ids"
+          },
+          "favorite": {
+            "type": "boolean",
+            "title": "Favorite"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample_ids",
+          "favorite"
+        ],
+        "title": "FavoriteSelection"
+      },
+      "Feedback": {
+        "properties": {
+          "versions": {
+            "type": "string",
+            "title": "Versions"
+          },
+          "form": {
+            "type": "string",
+            "title": "Form"
+          },
+          "github": {
+            "type": "string",
+            "title": "Github"
+          }
+        },
+        "type": "object",
+        "required": [
+          "versions",
+          "form",
+          "github"
+        ],
+        "title": "Feedback"
+      },
       "FilterCounts": {
         "properties": {
           "category": {
@@ -2965,6 +3671,71 @@
           "license"
         ],
         "title": "FilterCounts"
+      },
+      "Folder": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "name"
+        ],
+        "title": "Folder"
+      },
+      "FolderCount": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "name",
+          "count"
+        ],
+        "title": "FolderCount"
+      },
+      "FolderPage": {
+        "properties": {
+          "parents": {
+            "items": {
+              "$ref": "#/components/schemas/Folder"
+            },
+            "type": "array",
+            "title": "Parents"
+          },
+          "folders": {
+            "items": {
+              "$ref": "#/components/schemas/FolderCount"
+            },
+            "type": "array",
+            "title": "Folders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parents",
+          "folders"
+        ],
+        "title": "FolderPage"
       },
       "HTTPValidationError": {
         "properties": {
@@ -3091,6 +3862,52 @@
         ],
         "title": "ImportRequest"
       },
+      "Kit": {
+        "properties": {
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/KitPiece"
+            },
+            "type": "array",
+            "title": "Pieces"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pieces"
+        ],
+        "title": "Kit"
+      },
+      "KitPiece": {
+        "properties": {
+          "slot": {
+            "type": "string",
+            "enum": [
+              "Kick",
+              "Snare",
+              "Hi-Hat",
+              "Bass"
+            ],
+            "title": "Slot"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sample"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "slot",
+          "sample"
+        ],
+        "title": "KitPiece"
+      },
       "Maker": {
         "properties": {
           "author": {
@@ -3140,6 +3957,59 @@
         ],
         "title": "Maker"
       },
+      "MatchRequest": {
+        "properties": {
+          "speed": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.5,
+            "title": "Speed"
+          },
+          "semitones": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": -12.0,
+            "title": "Semitones"
+          },
+          "tempo": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tempo"
+          },
+          "folder": {
+            "type": "string",
+            "title": "Folder"
+          }
+        },
+        "type": "object",
+        "required": [
+          "speed",
+          "semitones",
+          "folder"
+        ],
+        "title": "MatchRequest"
+      },
+      "MatchedCopy": {
+        "properties": {
+          "filepath": {
+            "type": "string",
+            "title": "Filepath"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filepath"
+        ],
+        "title": "MatchedCopy"
+      },
       "OptionCount": {
         "properties": {
           "value": {
@@ -3184,6 +4054,24 @@
         ],
         "title": "RankedPage",
         "description": "The closest sounds first. `total` counts the sounds that could be compared."
+      },
+      "RemovalPreview": {
+        "properties": {
+          "sounds": {
+            "type": "integer",
+            "title": "Sounds"
+          },
+          "remembered": {
+            "type": "integer",
+            "title": "Remembered"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sounds",
+          "remembered"
+        ],
+        "title": "RemovalPreview"
       },
       "Sample": {
         "properties": {
@@ -3542,6 +4430,24 @@
           "sounds_to_check"
         ],
         "title": "SavedCredits"
+      },
+      "Selection": {
+        "properties": {
+          "sample_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Sample Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample_ids"
+        ],
+        "title": "Selection"
       },
       "SharedLibraryStatus": {
         "properties": {

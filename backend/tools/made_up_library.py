@@ -1,13 +1,15 @@
 """Fills an empty database with made-up sounds, to measure speed without a real library."""
 
+import os
 import random
 import sqlite3
 from itertools import accumulate, batched
+from pathlib import Path
 
 import numpy as np
 
 from app.analysis.model_files import MODEL_ID
-from app.search.similar import VECTOR_LENGTH
+from app.search.similar import VECTOR_LENGTH, small_vector
 
 CATEGORIES: dict[str, tuple[str | None, ...]] = {
     "Drums": ("Kick", "Snare", "Clap", "Hi-Hat", "Cymbal", "Tom", "Percussion", "Full Loop"),
@@ -26,20 +28,41 @@ LICENSES = ("CC0-1.0", "CC-BY-3.0", "CC-BY-4.0")
 SYLLABLES = ("ba", "cor", "dus", "el", "fi", "gran", "hol", "ka", "lo", "mi", "nor", "pu", "ty")
 TAG_COUNT = 5000
 BATCH_SIZE = 5000
+FOLDER = f"D:{os.sep}Sounds"
 
 
-def fill(connection: sqlite3.Connection, sample_count: int) -> None:
-    """Add sounds with locations, credits, tags, analysis and some corrections."""
+def fill(connection: sqlite3.Connection, sample_count: int, online_count: int = 0) -> None:
+    """Add sounds with locations, credits, tags, analysis and some corrections.
+
+    The last `online_count` of them are only online, as in Klank's shared library.
+    """
     rng = random.Random(4)  # noqa: S311
     tags = _tag_names(rng)
     # As in real collections, a few tags are on many sounds and most are on almost none.
     tag_weights = list(accumulate(1 / rank for rank in range(1, len(tags) + 1)))
     with connection:
+        connection.execute("INSERT INTO imports (folder, status) VALUES (?, 'finished')", (FOLDER,))
         connection.executemany(
             "INSERT INTO tags (id, name) VALUES (?, ?)", enumerate(tags, start=1)
         )
         for sample_ids in batched(range(1, sample_count + 1), BATCH_SIZE, strict=False):
             _add_batch(connection, rng, sample_ids, tags, tag_weights)
+        _move_online(connection, sample_count - online_count)
+
+
+def _move_online(connection: sqlite3.Connection, last_here: int) -> None:
+    connection.execute("INSERT INTO shared_packs VALUES (1, 'originals', 'previews')")
+    connection.execute(
+        "INSERT INTO shared_sounds SELECT id, 1, 0, 1, 0, 1 FROM samples WHERE id > ?", (last_here,)
+    )
+    connection.execute("DELETE FROM sample_locations WHERE sample_id > ?", (last_here,))
+    rows = connection.execute(
+        "SELECT sample_id, vector FROM embeddings WHERE sample_id > ?", (last_here,)
+    ).fetchall()
+    connection.executemany(
+        "UPDATE embeddings SET vector = ? WHERE sample_id = ?",
+        ((small_vector(row["vector"]), row["sample_id"]) for row in rows),
+    )
 
 
 def _tag_names(rng: random.Random) -> list[str]:
@@ -75,7 +98,7 @@ def _add_batch(
             (sample_id, f"{sample_id:064x}", filename, rng.randint(100, 20_000), 44_100, 2, 1000)
         )
         locations.append(
-            (sample_id, f"D:\\Sounds\\Pack {sample_id % 300}\\{sample_id}\\{filename}")
+            (sample_id, str(Path(FOLDER, f"Pack {sample_id % 300}", str(sample_id), filename)))
         )
         sources.append(
             (sample_id, " ".join(rng.choices(tags, k=2)), filename, rng.choice(LICENSES))

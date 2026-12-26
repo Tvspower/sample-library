@@ -1,11 +1,14 @@
-"""Makes WAV copies of the sounds the app's window cannot play, such as AIFF."""
+"""Makes WAV copies of sounds that the window cannot play as they are, or not in another key."""
 
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 import soundfile
 
+from app.analysis.audio import load_audio
 from app.ingest.audio_file import UnreadableAudioError
+from app.matching import Match, stretch
 
 CACHE_LIMIT_BYTES = 1_000_000_000
 BLOCK_FRAMES = 65536
@@ -31,29 +34,45 @@ def playable_file(path: Path, sha256: str, cache_dir: Path) -> tuple[Path, str]:
         media_type = MEDIA_TYPES.get(info.format)
         if media_type and (media_type != "audio/wav" or info.subtype in PLAYABLE_WAV_ENCODINGS):
             return path, media_type
-        return _cached_wav(path, cache_dir / f"{sha256}.wav"), "audio/wav"
+        copy = cache_dir / f"{sha256}.wav"
+        return _cached(copy, lambda partial: _write_wav(path, partial)), "audio/wav"
     except soundfile.LibsndfileError as error:
         raise UnreadableAudioError(error.error_string) from error
 
 
-def _cached_wav(path: Path, copy: Path) -> Path:
+def shifted_file(path: Path, sha256: str, semitones: int, cache_dir: Path) -> Path:
+    """Return a copy of a loop that is just as long, but higher or lower."""
+
+    def write(partial: Path) -> None:
+        audio = load_audio(path)
+        shifted = stretch(audio, Match(speed=1, semitones=semitones, drums=False))
+        soundfile.write(partial, shifted, audio.rate, "FLOAT", format="WAV")
+
+    return _cached(cache_dir / f"{sha256}{semitones:+}.wav", write)
+
+
+def _cached(copy: Path, write: Callable[[Path], None]) -> Path:
     with _cache_lock:
         if copy.exists():
             copy.touch()
             return copy
         copy.parent.mkdir(parents=True, exist_ok=True)
         partial = copy.with_suffix(".part")
-        with (
-            soundfile.SoundFile(path) as source,
-            soundfile.SoundFile(
-                partial, "w", source.samplerate, source.channels, "PCM_16", format="WAV"
-            ) as target,
-        ):
-            for block in source.blocks(BLOCK_FRAMES, dtype="float32"):
-                target.write(block)
+        write(partial)
         partial.replace(copy)
         _remove_oldest(copy)
         return copy
+
+
+def _write_wav(path: Path, copy: Path) -> None:
+    with (
+        soundfile.SoundFile(path) as source,
+        soundfile.SoundFile(
+            copy, "w", source.samplerate, source.channels, "PCM_16", format="WAV"
+        ) as target,
+    ):
+        for block in source.blocks(BLOCK_FRAMES, dtype="float32"):
+            target.write(block)
 
 
 def _remove_oldest(newest: Path) -> None:

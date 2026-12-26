@@ -1,5 +1,6 @@
 import { type Project, projectBpm } from "../project/useProject";
 import { kindFilters, type PickedKind } from "./kinds";
+import { shownName } from "./shownName";
 
 /** Which sounds to look through. The filters then narrow these down. */
 export type Place =
@@ -10,8 +11,13 @@ export type Place =
   | { view: "here" }
   /** Sounds that were dragged out of the app, the latest first. */
   | { view: "recent" }
+  /** The path is null for all folders. */
+  | { view: "folders"; path: string | null }
   // Without a collection to show, the id is null.
   | { view: "collections"; id: number | null };
+
+/** Empty for the usual order of the place. */
+export type Sort = "" | "newest" | "bpm" | "random";
 
 export interface Filters {
   place: Place;
@@ -31,6 +37,9 @@ export interface Filters {
   /** Leaves out sounds that do not go with the project. */
   fitsProject: boolean;
   project: Project;
+  sort: Sort;
+  /** Each number shuffles the sounds in another way. */
+  seed: number;
 }
 
 export const NO_FILTERS: Filters = {
@@ -46,7 +55,14 @@ export const NO_FILTERS: Filters = {
   bpmMax: "",
   fitsProject: false,
   project: { bpm: "", key: "" },
+  sort: "",
+  seed: 0,
 };
+
+/** The closest sounds come first, so there is no order to choose. */
+export function isRanked({ similar, description }: Filters): boolean {
+  return similar !== null || description !== null;
+}
 
 /** The filters as the API reads them. The same filters always give the same text. */
 export function toQuery(filters: Filters): string {
@@ -56,6 +72,11 @@ export function toQuery(filters: Filters): string {
   if (place.view === "recent") query.set("recently_used", "true");
   if (place.view === "here") query.set("on_this_computer", "true");
   if (place.view === "missing") query.set("missing", "true");
+  if (place.view === "folders") {
+    if (place.path !== null) query.set("folder", place.path);
+    // Sounds that are only online are in no folder.
+    else query.set("on_this_computer", "true");
+  }
   if (place.view === "collections" && place.id !== null) {
     query.set("collection", String(place.id));
   }
@@ -72,6 +93,10 @@ export function toQuery(filters: Filters): string {
     if (projectBpm(project) !== null) query.set("project_bpm", project.bpm.trim());
     if (project.key) query.set("project_key", project.key);
   }
+  if (filters.sort && !isRanked(filters)) {
+    query.set("sort", filters.sort);
+    if (filters.sort === "random") query.set("seed", String(filters.seed));
+  }
   return query.toString();
 }
 
@@ -80,7 +105,7 @@ export function filtersInUse(filters: Filters): { label: string; rest: Filters }
   const { search, description, similar, kind, type, key, tag, bpmMin, bpmMax } = filters;
   const all: [string, Partial<Filters>][] = [
     [`Search: ${description ?? search.trim()}`, { search: "", description: null }],
-    [`Similar to: ${similar?.filename ?? ""}`, { similar: null }],
+    [`Similar to: ${shownName(similar?.filename ?? "")}`, { similar: null }],
     [`Kind: ${kind?.part ?? kind?.kind.name ?? ""}`, { kind: null }],
     [type === "loop" ? "Loops" : "One-shots", { type: "" }],
     [`Key: ${key}`, { key: "" }],

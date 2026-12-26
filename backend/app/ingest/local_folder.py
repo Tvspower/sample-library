@@ -19,6 +19,9 @@ from app.ingest.credits import CREDITS_FILE, import_credits
 from app.search.words import index_outdated
 
 BATCH_SIZE = 50
+# Holds the app's own copies of loops, which would show up as new sounds.
+# It is named here because the sound collector imports too, without the package that makes copies.
+MATCHED_FOLDER = "Matched by Klank"
 # Windows and most of its programs cannot open longer paths, unless a setting allows it.
 LONGEST_WINDOWS_PATH = 259
 
@@ -134,6 +137,8 @@ def import_changes(
     Files that cannot be read are kept in `tried`, so that they are only read again after a change.
     """
     row = connection.execute("SELECT folder FROM imports WHERE id = ?", (import_id,)).fetchone()
+    if row is None:
+        return Changes(has_new_sounds=False, is_unfinished=False)
     folder = Path(row["folder"])
     # The folder may be on a drive that is not plugged in.
     if not folder.is_dir():
@@ -180,6 +185,12 @@ def import_changes(
                 files.append(file)
             read.append(path)
         with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            # The user may have removed the folder while its files were read.
+            if not connection.execute(
+                "SELECT 1 FROM imports WHERE id = ?", (import_id,)
+            ).fetchone():
+                return Changes(added > 0, is_unfinished=False)
             added += sum(_save_file(connection, file) for file in files)
             connection.executemany(
                 "DELETE FROM import_failures WHERE import_id = ? AND filepath = ?",
@@ -228,6 +239,7 @@ def find_audio_files(folder: Path) -> tuple[list[Path], list[Failure]]:
     paths = [
         Path(directory, name)
         for directory, _, names in os.walk(folder, onerror=record)
+        if MATCHED_FOLDER not in Path(directory).parts
         for name in names
         # Zips made on a Mac hold a "._" companion for each file, which is not audio.
         if Path(name).suffix.lower() in AUDIO_SUFFIXES and not name.startswith("._")

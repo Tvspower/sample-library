@@ -44,6 +44,10 @@ def sounds(library: sqlite3.Connection) -> None:
     add_sound(library, "plain")
 
 
+def found_page(client: TestClient, query: str) -> list[str]:
+    return [item["filename"] for item in client.get(f"/api/samples?{query}").json()["items"]]
+
+
 def found(client: TestClient, query: str) -> list[str]:
     page = client.get(f"/api/samples?{query}").json()
     names = [item["filename"] for item in page["items"]]
@@ -223,3 +227,60 @@ def test_sounds_in_related_keys_fit_a_project(
 def test_a_project_needs_a_real_tempo_and_key(client: TestClient) -> None:
     assert client.get("/api/samples?project_bpm=0").status_code == 422
     assert client.get("/api/samples?project_key=H%20minor").status_code == 422
+
+
+def test_sorts_by_when_sounds_were_added(client: TestClient, library: sqlite3.Connection) -> None:
+    for name in ("b", "c", "a"):
+        add_sound(library, name)
+
+    assert found(client, "") == ["a", "b", "c"]
+    assert found(client, "sort=newest") == ["a", "c", "b"]
+
+
+def test_sounds_without_a_category_come_last(
+    client: TestClient, library: sqlite3.Connection
+) -> None:
+    add_sound(library, "#1 bag", sample_type="loop")
+    add_sound(library, "b kick", category="Drums", sample_type="loop")
+    add_sound(library, "a not a kick", category="Drums", corrections={"category": None})
+    add_sound(library, "c corrected", corrections={"category": "FX"})
+
+    assert found(client, "") == ["b kick", "c corrected", "#1 bag", "a not a kick"]
+    assert found(client, "sample_type=loop") == ["b kick", "#1 bag"]
+    assert found(client, "untagged=true") == ["#1 bag", "a not a kick"]
+    # Pages fit together.
+    assert found_page(client, "limit=2&offset=1") == ["c corrected", "#1 bag"]
+
+
+def test_sorts_by_corrected_bpm_with_unknown_ones_last(
+    client: TestClient, library: sqlite3.Connection
+) -> None:
+    add_sound(library, "unknown")
+    add_sound(library, "fast", bpm=140)
+    add_sound(library, "corrected", bpm=150, corrections={"bpm": "75"})
+    add_sound(library, "medium", bpm=92)
+    add_sound(library, "not a tempo", bpm=60, corrections={"bpm": None})
+
+    assert found(client, "sort=bpm") == ["corrected", "medium", "fast", "unknown", "not a tempo"]
+    assert found(client, "sort=bpm&bpm_min=80") == ["medium", "fast"]
+
+
+def test_a_shuffled_list_keeps_its_order_for_one_seed(
+    client: TestClient, library: sqlite3.Connection
+) -> None:
+    names = [f"{number:03}" for number in range(60)]
+    for name in names:
+        add_sound(library, name)
+    first = found(client, "sort=random&seed=1")
+
+    assert sorted(first) == names != first
+    assert found(client, "sort=random&seed=2") not in (first, names)
+    pages = [found_page(client, f"sort=random&seed=1&limit=25&offset={n}") for n in (0, 25, 50)]
+    assert sum(pages, []) == first
+    # A new sound does not mix up the ones that were there.
+    add_sound(library, "new")
+    assert [name for name in found(client, "sort=random&seed=1") if name != "new"] == first
+
+
+def test_shuffling_works_when_nothing_is_found(client: TestClient) -> None:
+    assert found(client, "sort=random&seed=2147483647") == []

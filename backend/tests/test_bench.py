@@ -51,4 +51,4 @@ def test_fails_when_a_request_is_too_slow(
 
 def test_every_request_works() -> None:
     """The benchmark itself stops if a request fails, so a small run covers all of them."""
-    bench.run(sample_count=200, rounds=4)
+    bench.run(sample_count=200, rounds=4, online_count=100)

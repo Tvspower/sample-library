@@ -2,15 +2,15 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Sample } from "../api/client";
 import { kindColor } from "./kinds";
 
-let lastDragged: string | null = null;
+let lastDragged: string[] = [];
 let droppedInside = false;
 
-/** Whether these files are the sound that was last dragged out of this window. */
+/** Whether these files are the sounds that were last dragged out of this window. */
 export function isOwnDrag(paths: string[]): boolean {
-  return paths.length === 1 && paths[0] === lastDragged;
+  return paths.length > 0 && paths.every((path) => lastDragged.includes(path));
 }
 
-/** The dragged sound was let go over this window, so it was not used anywhere. */
+/** The dragged sounds were let go over this window, so they were not used anywhere. */
 export function ownDragDroppedInside() {
   droppedInside = true;
 }
@@ -34,16 +34,20 @@ export function watchMouseButton(): { isDown: () => boolean; stop: () => void } 
 }
 
 /**
- * Drags the original file out of the window, as File Explorer would.
- * Calls onDropped when it lands in another program.
+ * Drags files out of the window, as File Explorer would: the originals, or copies of them.
+ * Calls onDropped when they land in another program.
  */
-export function dragFile(sample: Sample, onDropped: () => void): Promise<void> {
-  lastDragged = sample.filepath;
+export function dragFiles(
+  samples: Sample[],
+  onDropped: () => void,
+  paths = samples.flatMap(({ filepath }) => filepath ?? []),
+): Promise<void> {
+  lastDragged = paths;
   droppedInside = false;
   return invoke("plugin:drag|start_drag", {
-    item: [sample.filepath],
-    image: drawLabel(sample),
-    // It cannot tell which program took the file.
+    item: paths,
+    image: drawLabel(samples, paths),
+    // It cannot tell which program took the files.
     onEvent: new Channel<{ result: "Dropped" | "Cancel" }>(({ result }) => {
       if (result === "Dropped" && !droppedInside) onDropped();
     }),
@@ -51,17 +55,21 @@ export function dragFile(sample: Sample, onDropped: () => void): Promise<void> {
 }
 
 /** The picture under the mouse while dragging. */
-function drawLabel(sample: Sample): string {
+function drawLabel(samples: Sample[], paths: string[]): string {
+  const [first, another] = samples;
+  const label = another
+    ? `${String(samples.length)} sounds`
+    : (paths[0]?.split(/[\\/]/).at(-1) ?? "");
   const canvas = document.createElement("canvas");
   canvas.width = 240;
   canvas.height = 28;
   const context = canvas.getContext("2d");
   if (context) {
-    context.fillStyle = kindColor(sample.category);
+    context.fillStyle = kindColor(first?.category ?? null);
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = "#211c2b";
     context.font = "13px Segoe UI";
-    context.fillText(sample.filename, 10, 19);
+    context.fillText(label, 10, 19);
   }
   return canvas.toDataURL("image/png");
 }

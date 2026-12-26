@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import type { Filters } from "./filters";
+import { type Filters, isRanked } from "./filters";
+import { SortChoice } from "./SortChoice";
 
 interface Props {
   filters: Filters;
@@ -45,6 +46,11 @@ export function SmallFilters({ filters, onChange }: Props) {
           />
         ))}
       </Group>
+      {!isRanked(filters) && (
+        <Group title="Order">
+          <SortChoice filters={filters} onChange={onChange} />
+        </Group>
+      )}
     </div>
   );
 }

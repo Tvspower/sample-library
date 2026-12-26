@@ -127,10 +127,11 @@ export function useSamplePages(filters: string, version: number | string, place:
     [loadPage],
   );
 
-  /** Show a sound's new values in its place, even if the filters no longer fit it. */
-  const replace = useCallback((changed: Sample) => {
+  /** Show the new values of sounds in their places, even if the filters no longer fit them. */
+  const replace = useCallback((...changed: Sample[]) => {
+    const byId = new Map(changed.map((item) => [item.id, item]));
     setPages((loaded) => {
-      const swap = (item: Sample) => (item.id === changed.id ? changed : item);
+      const swap = (item: Sample) => byId.get(item.id) ?? item;
       return new Map([...loaded].map(([page, items]) => [page, items.map(swap)]));
     });
   }, []);

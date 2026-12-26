@@ -16,6 +16,7 @@ from app.analysis.runner import report
 from app.db.analysis import (
     find_earlier_analysis,
     imported_folder,
+    is_in_library,
     next_waiting,
     save_analysis,
     save_failure,
@@ -47,7 +48,10 @@ def analyze_waiting(connection: sqlite3.Connection, tag: Tagger, classify: Class
             results = _analyze_batch(connection, batch, tag, classify, pool)
             # Saved together after the slow part, so the database is never locked for long.
             with connection:
+                connection.execute("BEGIN IMMEDIATE")
                 for sample_id, result in results.items():
+                    if not is_in_library(connection, sample_id):
+                        continue  # The user removed its folder in the meantime.
                     if isinstance(result, Analysis):
                         save_analysis(connection, sample_id, result)
                     elif isinstance(result, Tags):

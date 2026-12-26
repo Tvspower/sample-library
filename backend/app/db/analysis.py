@@ -50,6 +50,11 @@ def next_waiting(connection: sqlite3.Connection, after_id: int, limit: int) -> l
     return [row["id"] for row in rows]
 
 
+def is_in_library(connection: sqlite3.Connection, sample_id: int) -> bool:
+    row = connection.execute("SELECT 1 FROM samples WHERE id = ?", (sample_id,)).fetchone()
+    return row is not None
+
+
 def imported_folder(connection: sqlite3.Connection, path: Path) -> Path:
     """The folder the user chose, because names above it say nothing about the sound."""
     folders = [Path(row["folder"]) for row in connection.execute("SELECT folder FROM imports")]
