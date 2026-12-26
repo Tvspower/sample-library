@@ -114,6 +114,7 @@ function respond(url: URL, init?: RequestInit): Response {
         (!url.searchParams.has("sample_type") ||
           url.searchParams.get("sample_type") === item.sample_type) &&
         (item.filepath ?? "").startsWith(url.searchParams.get("folder") ?? "") &&
+        (!url.searchParams.has("on_this_computer") || !(item.is_online || item.is_missing)) &&
         (!url.searchParams.has("missing") || item.is_missing) &&
         (!url.searchParams.has("favorite") || item.is_favorite) &&
         (!url.searchParams.has("recently_used") || used.includes(item.id)) &&
@@ -614,6 +615,36 @@ test("when nothing matches, removing a filter that helps is suggested", async ()
 
   fireEvent.click(suggestion);
   expect(await screen.findByText("kick.wav")).toBeTruthy();
+});
+
+test("a description that no name has can be searched for with a button", async () => {
+  render(<App />);
+  await screen.findByText("kick a.wav");
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "dusty vinyl" } });
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Search by description or press Enter" }),
+  );
+
+  expect(await screen.findByText(/best matches for “dusty vinyl” first/)).toBeTruthy();
+  expect(screen.getByText("kick a.wav")).toBeTruthy();
+});
+
+test("the button to search by description is not there for a description or without words", async () => {
+  samples = [sample(1, "kick.wav", { key: "C major" })];
+  counts.key = [{ value: "A minor", count: 1 }];
+  render(<App />);
+  await within(await screen.findByLabelText("Key")).findByRole("option", { name: "A minor" });
+  fireEvent.change(screen.getByLabelText("Key"), { target: { value: "A minor" } });
+  await screen.findByText("No sound matches all of this");
+  expect(screen.queryByRole("button", { name: /Search by description/ })).toBeNull();
+
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "dusty" } });
+  fireEvent.click(await screen.findByRole("button", { name: /Search by description/ }));
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: /Search by description/ })).toBeNull();
+  });
+  expect(screen.getByText("No sound matches all of this")).toBeTruthy();
 });
 
 test("the keyboard reaches the search box, the menus and the list", async () => {
@@ -2322,6 +2353,24 @@ test("an online sound is downloaded when it is dragged", async () => {
   });
 });
 
+test.each([
+  ["window", App],
+  ["small window", SmallWindow],
+])("the %s marks online sounds, and hides their numbers", async (_, Window) => {
+  samples = [
+    sample(1, "mine [2].wav"),
+    sample(2, "rain [263509].wav", { filepath: null, is_online: true }),
+  ];
+  render(<Window />);
+
+  const online = (await screen.findByText("rain.wav")).closest<HTMLElement>("[role=option]");
+  const mine = screen.getByText("mine [2].wav").closest<HTMLElement>("[role=option]");
+  if (!online || !mine) throw new Error("The rows are missing.");
+  expect(within(online).getByRole("img", { name: "Online" })).toBeTruthy();
+  expect(within(online).getByTitle("rain [263509].wav")).toBeTruthy();
+  expect(within(mine).queryByRole("img", { name: "Online" })).toBeNull();
+});
+
 test("selected online sounds are downloaded and dragged together", async () => {
   const items: string[][] = [];
   vi.stubGlobal("isTauri", true);
@@ -2488,6 +2537,31 @@ describe("folders", () => {
     expect(await screen.findByText("3 sounds")).toBeTruthy();
   });
 
+  test("leave out sounds that are only online", async () => {
+    samples.push(sample(4, "rain.wav", { filepath: null, is_online: true }));
+    render(<App />);
+    await screen.findByText("4 sounds");
+
+    await click("Folders");
+
+    expect(await screen.findByText("3 sounds")).toBeTruthy();
+    expect(screen.queryByText("rain.wav")).toBeNull();
+    expect(requests).toContain("/api/samples/counts?on_this_computer=true");
+  });
+
+  test("say how to add one when there are none", async () => {
+    imports = [];
+    packs = [];
+    shared = { state: "on", done: 0, total: 0, error: null, sounds: 1 };
+    samples = [sample(4, "rain.wav", { filepath: null, is_online: true })];
+    render(<App />);
+    await click("Folders");
+
+    expect(
+      await screen.findByText("No folders yet. Add one in Settings to browse it here."),
+    ).toBeTruthy();
+  });
+
   test("lead from a sound to the ones beside it", async () => {
     render(<App />);
     await screen.findByText("3 sounds");
@@ -2623,6 +2697,23 @@ describe("several sounds", () => {
     expect(bar()).toBeNull();
     fireEvent.keyDown(screen.getByLabelText("Search"), { key: "a", ctrlKey: true });
     expect(bar()).toBeNull();
+  });
+
+  test("say that loops keep their tempo only when they do not fit the project", async () => {
+    samples = [
+      sample(1, "a.wav", { sample_type: "loop", bpm: 120 }),
+      sample(2, "b.wav", { sample_type: "loop", bpm: 90 }),
+      sample(3, "c.wav"),
+    ];
+    localStorage.setItem("project BPM", "120");
+    render(<App />);
+    await screen.findByText("a.wav");
+
+    click("a.wav");
+    click("c.wav", { ctrlKey: true });
+    expect(bar()?.textContent).not.toContain("keep their own BPM");
+    click("b.wav", { ctrlKey: true });
+    expect(bar()?.textContent).toContain("Loops dragged together keep their own BPM and key");
   });
 
   test("have a limit, and are loaded when they are out of view", async () => {

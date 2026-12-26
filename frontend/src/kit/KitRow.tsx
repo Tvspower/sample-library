@@ -2,6 +2,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import type { Sample } from "../api/client";
 import { ClickableWaveform } from "../samples/ClickableWaveform";
 import { kindColor } from "../samples/kinds";
+import { shownName } from "../samples/shownName";
 import { formatDuration } from "../samples/timeScale";
 import type { Slot } from "./slots";
 
@@ -50,8 +51,8 @@ export function KitRow({ slot, sample, kept, progress, onPlay, onDrag, onKeep, o
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-4"
           >
             <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold" title={sample.filepath ?? undefined}>
-                {sample.filename}
+              <p className="truncate font-semibold" title={sample.filepath ?? sample.filename}>
+                {shownName(sample.filename)}
               </p>
               <p className="truncate text-sm text-dim">
                 {formatDuration(sample.duration_ms)}

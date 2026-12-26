@@ -3,6 +3,8 @@ import type { Sample } from "../api/client";
 import { ClickableWaveform } from "./ClickableWaveform";
 import { FavoriteButton } from "./FavoriteButton";
 import { kindColor, untaggedLabel } from "./kinds";
+import { OnlineMark } from "./OnlineMark";
+import { shownName } from "./shownName";
 import { percent, timePosition } from "./timeScale";
 
 export interface RowProps {
@@ -19,7 +21,7 @@ export interface RowProps {
 
 // In a narrow window the name needs the space more than the waveform.
 export const COLUMNS =
-  "grid grid-cols-[6.5rem_minmax(0,2fr)_minmax(0,3fr)_3rem_3.5rem_1.5rem] max-[900px]:grid-cols-[6.5rem_minmax(0,1fr)_3rem_3rem_3.5rem_1.5rem] items-center gap-3 px-5";
+  "grid grid-cols-[6.5rem_minmax(0,3fr)_minmax(0,2fr)_3rem_3.5rem_1.5rem] max-[900px]:grid-cols-[6.5rem_minmax(0,1fr)_3rem_3rem_3.5rem_1.5rem] items-center gap-3 px-5";
 
 export function SampleRow({ sample, selected, progress, onSelect, onPress, onFavorite }: RowProps) {
   if (!sample) return <div className="h-full border-b border-line" />;
@@ -47,9 +49,12 @@ export function SampleRow({ sample, selected, progress, onSelect, onPress, onFav
       ) : (
         <span className="truncate px-2.5 text-sm text-dim">{untaggedLabel(sample)}</span>
       )}
-      <span className="truncate font-semibold" title={sample.filepath ?? undefined}>
-        {sample.filename}
-      </span>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate font-semibold" title={sample.filepath ?? sample.filename}>
+          {shownName(sample.filename)}
+        </span>
+        {sample.is_online && <OnlineMark />}
+      </div>
       {sample.is_missing ? (
         <span className="text-xs">File missing</span>
       ) : (

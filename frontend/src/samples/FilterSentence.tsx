@@ -42,6 +42,8 @@ export function FilterSentence({ filters, counts, tags, onChange }: Props) {
       <Choice
         label="Tag"
         value={filters.tag}
+        // As wide as its longest tag, it would push the BPM to a second line.
+        className="w-24"
         onPick={(tag) => {
           onChange({ tag });
         }}
@@ -85,10 +87,11 @@ interface ChoiceProps {
   label: string;
   value: string;
   onPick: (value: string) => void;
+  className?: string;
   children: ReactNode;
 }
 
-export function Choice({ label, value, onPick, children }: ChoiceProps) {
+export function Choice({ label, value, onPick, className = "", children }: ChoiceProps) {
   const usedMouse = useRef(false);
   return (
     <select
@@ -105,7 +108,7 @@ export function Choice({ label, value, onPick, children }: ChoiceProps) {
         // The arrow keys then browse the sounds again. With the keyboard, they are still choosing.
         if (usedMouse.current) event.target.blur();
       }}
-      className={`${FIELD} max-w-48`}
+      className={`${FIELD} max-w-48 ${className}`}
     >
       {children}
     </select>

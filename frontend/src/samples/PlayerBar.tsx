@@ -7,6 +7,7 @@ import { DragButton } from "./DragButton";
 import { kindColor } from "./kinds";
 import { nameOf } from "../folders/paths";
 import { PlayButton } from "./PlayButton";
+import { shownName } from "./shownName";
 import { formatDuration } from "./timeScale";
 import type { Player } from "./usePlayer";
 
@@ -65,8 +66,11 @@ export function PlayerBar({
     >
       <PlayButton sample={sample} player={player} className="size-14" />
       <div className="min-w-0 flex-2 text-sm text-soft">
-        <h2 className="truncate text-xl font-bold text-ink" title={sample.filepath ?? undefined}>
-          {sample.filename}
+        <h2
+          className="truncate text-xl font-bold text-ink"
+          title={sample.filepath ?? sample.filename}
+        >
+          {shownName(sample.filename)}
         </h2>
         {/* Always two lines that never wrap. If the bar grew when a sound is pressed, it would cover
             the last rows, and one of those could not be dragged. */}

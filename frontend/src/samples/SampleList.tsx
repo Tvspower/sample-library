@@ -38,6 +38,7 @@ import { PlayerBar } from "./PlayerBar";
 import { SampleRow } from "./SampleRow";
 import { SmallPlayerBar } from "./SmallPlayerBar";
 import { SmallRow } from "./SmallRow";
+import { shownName } from "./shownName";
 import { TagEditor } from "./TagEditor";
 import { usePicked } from "./usePicked";
 import { usePlayback } from "./usePlayback";
@@ -215,7 +216,8 @@ export function SampleList({
       return;
     }
     const [first] = online;
-    const name = first && online.length === 1 ? first.filename : `${String(online.length)} sounds`;
+    const name =
+      first && online.length === 1 ? shownName(first.filename) : `${String(online.length)} sounds`;
     if (first) setNotice(`Downloading ${name}…`);
     const button = watchMouseButton();
     try {
@@ -491,6 +493,10 @@ export function SampleList({
           <PickedBar
             samples={[...picked.values()]}
             small={!editing}
+            ownTempo={[...picked.values()].some((sample) => {
+              const match = matchFor(sample);
+              return match !== null && (match.speed !== 1 || match.semitones !== 0);
+            })}
             onDrag={dragPicked}
             onFavorite={favoritePicked}
             onPanel={(opened) => {
