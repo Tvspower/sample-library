@@ -4,7 +4,6 @@ set -euo pipefail
 built=$1
 
 version=$(jq -r .version frontend/src-tauri/tauri.conf.json)
-collector=$(sed -n 's/^version = "\(.*\)"/\1/p' tools/collect_sounds/pyproject.toml)
 if gh release view "v$version" >/dev/null 2>&1; then
   echo "::error::Version $version already has a page. Raise the version in frontend/src-tauri/tauri.conf.json."
   exit 1
@@ -20,7 +19,6 @@ files=$(mktemp -d)
 cp "$built/klank-installer/Klank Setup.exe" "$files/Klank-Setup-$version.exe"
 # Unlike the zip command, Python marks names such as "Café Kick.wav" in a way that Windows reads.
 (cd "$built/klank-windows" && python3 -m zipfile -c "$files/Klank-$version.zip" "Klank")
-(cd "$built/sound-collector-windows" && python3 -m zipfile -c "$files/Sound-Collector-$collector.zip" "Sound Collector")
 
 # The app only installs an update that is signed for exactly this version. The key is in the
 # TAURI_SIGNING_ variables.
@@ -61,7 +59,6 @@ $changes
 |---|---|
 | \`Klank-Setup-$version.exe\` | **Most people need only this.** It installs the app, without an administrator. |
 | \`Klank-$version.zip\` | The same app without an installer. Unzip it and open \`Klank.exe\`. |
-| \`Sound-Collector-$collector.zip\` | Optional. Downloads free sounds to fill your library. |
 | \`latest.json\` | Not for you. The app reads it to find updates. |
 
 Windows does not know who made them, so your browser or Windows may warn about an unknown publisher. These are their SHA-256 checksums:
