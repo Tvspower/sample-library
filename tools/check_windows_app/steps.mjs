@@ -59,6 +59,22 @@ export async function importSounds(backend, data, soundFolder) {
   await waitFor("the backend to close", () => server.exitCode !== null);
 }
 
+/** Has to come before the first sound, for `soundPlays`. */
+export async function notePlays(window) {
+  await window.evaluate(`{
+    const { play } = HTMLMediaElement.prototype;
+    HTMLMediaElement.prototype.play = function () {
+      globalThis.lastPlayed = this;
+      return play.call(this);
+    };
+  }`);
+}
+
+/** Whether the last sound got past its start. It may be over already, because some are very short. */
+export function soundPlays(window) {
+  return window.evaluate("globalThis.lastPlayed?.currentTime > 0");
+}
+
 const dragScript = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(import.meta.dirname, "drag.ps1")];
 
 /** Puts the app's window beside the place where files are dropped. */

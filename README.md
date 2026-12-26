@@ -29,7 +29,7 @@
 - **Find similar:** lists the sounds that are closest to the one you selected.
 - **Project tempo and key:** enter or tap your BPM and pick your key, and loops play and land in your project that way. **Fits my project** hides loops that are too far from your tempo, and sounds in a key that doesn't fit.
 - **Drag and drop:** drag one or several sounds from Klank into your project. Loops land as a copy that fits its tempo and key, and **Original** gives you the untouched file.
-- **Kit maker:** picks a kick, snare, hi-hat and bass that go together from the sounds on your PC, which you can play as a beat and drag out.
+- **Kit maker:** picks a kick, snare, hi-hat and bass that go together from your own sounds and the free library, which you can play as a beat and drag out.
 - **Favorites and collections:** a collection can be copied to a normal folder, which you can add to your DAW's browser.
 - **Credits:** saves a list for a collection, with the author and license of each sound where they are known.
 - **New sounds:** files you add to your folders appear in Klank after a few seconds.

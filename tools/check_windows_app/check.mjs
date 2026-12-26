@@ -5,7 +5,14 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { dragElement, dragRowOf, makeRoomForDragging, printStartTimes } from "./steps.mjs";
+import {
+  dragElement,
+  dragRowOf,
+  makeRoomForDragging,
+  notePlays,
+  printStartTimes,
+  soundPlays,
+} from "./steps.mjs";
 import { connect } from "./window.mjs";
 
 const [appFolder, soundFolder, screenshotFolder] = process.argv.slice(2);
@@ -16,13 +23,18 @@ addLongPaths();
 const sounds = readdirSync(soundFolder, { recursive: true })
   .map((name) => path.join(soundFolder, name))
   .filter((file) => path.extname(file) && file.length <= LONGEST_PATH)
-  .sort((a, b) => (path.basename(a) < path.basename(b) ? -1 : 1));
+  // As in the app, the ones whose names say no kind come last.
+  .sort((a, b) => hasNoKind(a) - hasNoKind(b) || (path.basename(a) < path.basename(b) ? -1 : 1));
 // In a folder of its own, because sounds from several packs can be dragged together.
 const otherSound = path.join(`${soundFolder} 2`, "From Another Pack.wav");
 mkdirSync(path.dirname(otherSound));
 writeSound(otherSound, 3);
 const allSounds = `${sounds.length} sounds`;
 mkdirSync(screenshotFolder, { recursive: true });
+
+function hasNoKind(file) {
+  return /^(Long Path|Том)/.test(path.basename(file));
+}
 
 /** Adds one sound with the longest path most Windows programs can open, and one beyond that. */
 function addLongPaths() {
@@ -385,14 +397,15 @@ try {
   await waitFor("the rows", () => window.evaluate(`document.querySelector("[role=option] [title]") !== null`));
   console.log("ok: a path that is too long is listed with the reason");
 
+  await notePlays(window);
   for (const position of sounds.keys()) {
     await window.press("ArrowDown");
-    await waitFor(`${sounds[position]} to play`, () =>
+    await waitFor(`${sounds[position]} to be selected`, () =>
       window.evaluate(`
         document.querySelector("[aria-selected=true]")?.parentElement.style.transform ===
-          "translateY(${position * 42}px)" &&
-        parseFloat(document.querySelector("[aria-selected=true] .bg-white").style.left) > 0`),
+          "translateY(${position * 42}px)"`),
     );
+    await waitFor(`${sounds[position]} to play`, () => soundPlays(window));
   }
   console.log("ok: played every sound with the keyboard");
   await window.screenshot(path.join(screenshotFolder, "2-playing.png"));
