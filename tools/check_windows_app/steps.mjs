@@ -70,9 +70,14 @@ export async function notePlays(window) {
   }`);
 }
 
-/** Whether the last sound got past its start. It may be over already, because some are very short. */
+/** Whether a sound got past its start since the last time. It may be over already, as some are short. */
 export function soundPlays(window) {
-  return window.evaluate("globalThis.lastPlayed?.currentTime > 0");
+  return window.evaluate(`{
+    const plays = globalThis.lastPlayed?.currentTime > 0;
+    // The next sound has to start by itself.
+    if (plays) globalThis.lastPlayed = undefined;
+    plays;
+  }`);
 }
 
 const dragScript = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(import.meta.dirname, "drag.ps1")];
