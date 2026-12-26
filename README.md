@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Klank is a free, open-source sample library for Windows. It tags the sounds in your folders by kind, tempo and key, so you can search them, preview them and drag them into your DAW (e.g. Ableton Live, Logic Pro, Pro Tools, FL Studio).
+  Klank is a free, open-source sample library for Windows. It tags the sounds in your folders by kind, tempo and key, so you can search them, preview them and drag them into your DAW (e.g. Ableton Live, Reaper, Pro Tools, FL Studio).
 </p>
 
 <p align="center">
