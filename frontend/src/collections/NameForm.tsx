@@ -5,12 +5,14 @@ interface Props {
   label: string;
   name?: string;
   button: string;
+  /** Whether typing can start at once. */
+  focused?: boolean;
   /** Throws when the name cannot be used. */
   onSave: (name: string) => Promise<void>;
 }
 
 /** Asks for the name of a collection. */
-export function NameForm({ label, name: first = "", button, onSave }: Props) {
+export function NameForm({ label, name: first = "", button, focused, onSave }: Props) {
   const [name, setName] = useState(first);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +42,7 @@ export function NameForm({ label, name: first = "", button, onSave }: Props) {
           aria-label={label}
           placeholder={label}
           maxLength={100}
+          autoFocus={focused}
           value={name}
           onChange={(event) => {
             setName(event.target.value);

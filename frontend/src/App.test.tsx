@@ -3000,3 +3000,34 @@ test("a kit can be made around a selected kick, also an online one, but not arou
     "/api/kits/new?keep=7",
   ]);
 });
+
+test("a collection opens in the kit maker if its sounds make a kit", async () => {
+  samples = [
+    sample(1, "clap.wav", { category: "Drums", sub_category: "Clap" }),
+    sample(2, "sub.wav", { category: "Bass", filepath: null, is_online: true }),
+    sample(3, "snare.wav", { category: "Drums", sub_category: "Snare" }),
+  ];
+  collected = [1, 2, 3];
+  collections = [{ id: 1, name: "Night", count: 3 }];
+  render(<App />);
+  await screen.findByText("snare.wav");
+  fireEvent.click(screen.getByRole("button", { name: "Collections" }));
+  await waitFor(() => {
+    expect(requests).toContain("/api/samples?collection=1&limit=4&offset=0");
+  });
+  await screen.findByText("snare.wav");
+  // A kit has no room for two snares.
+  expect(screen.queryByRole("button", { name: "Open in kit maker" })).toBeNull();
+  cleanup();
+
+  collected = [1, 2];
+  collections = [{ id: 1, name: "Night", count: 2 }];
+  render(<App />);
+  await screen.findByText("snare.wav");
+  fireEvent.click(screen.getByRole("button", { name: "Collections" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open in kit maker" }));
+
+  expect(within(screen.getByLabelText("Snare")).getByText("clap.wav")).toBeTruthy();
+  expect(within(screen.getByLabelText("Bass")).getByText("sub.wav")).toBeTruthy();
+  expect(requests.some((request) => request.startsWith("/api/kits/new"))).toBe(false);
+});

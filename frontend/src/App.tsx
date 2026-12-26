@@ -207,6 +207,7 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
           kit={kit}
           project={filters.project}
           onProject={changeProject}
+          onSaved={() => void collected.refresh()}
           onClose={() => {
             setKitOpen(false);
           }}
@@ -246,6 +247,11 @@ function Library({ imports, shared, running, error, problem, run, started }: Lib
               picked={collection}
               onPick={pickCollection}
               onChange={collected.refresh}
+              version={`${soundsVersion}/${String(changes)}`}
+              onOpenKit={(saved) => {
+                kit.open(saved);
+                setKitOpen(true);
+              }}
             />
           )}
           <div className="flex items-center gap-3">

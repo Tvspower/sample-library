@@ -5,8 +5,10 @@ import {
   createCollection,
   deleteCollection,
   errorMessage,
+  type KitPiece,
   renameCollection,
 } from "../api/client";
+import { OpenKit } from "../kit/OpenKit";
 import { FlStudioFolder } from "./FlStudioFolder";
 import { NameForm } from "./NameForm";
 import { SaveCredits } from "./SaveCredits";
@@ -17,12 +19,22 @@ interface Props {
   onPick: (id: number | null) => void;
   /** Loads the collections again. */
   onChange: () => Promise<void>;
+  /** Changes when a sound may have another kind. */
+  version: string;
+  onOpenKit: (kit: KitPiece[]) => void;
 }
 
 const BUTTON = "h-9 rounded-lg px-3 whitespace-nowrap";
 
 /** Picks, makes, renames and deletes collections, and takes their sounds or credits elsewhere. */
-export function CollectionBar({ collections, picked, onPick, onChange }: Props) {
+export function CollectionBar({
+  collections,
+  picked,
+  onPick,
+  onChange,
+  version,
+  onOpenKit,
+}: Props) {
   const [asking, setAsking] = useState<"create" | "rename" | "delete" | "copy" | "credits" | null>(
     null,
   );
@@ -87,8 +99,9 @@ export function CollectionBar({ collections, picked, onPick, onChange }: Props) 
         </div>
       )}
       {picked && (
-        <div className="flex items-center gap-2">
-          <h2 className="min-w-0 truncate text-2xl font-bold">{picked.name}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="mr-auto min-w-0 truncate text-2xl font-bold">{picked.name}</h2>
+          <OpenKit key={picked.id} collection={picked} version={version} onOpen={onOpenKit} />
           {isTauri() && (
             <>
               <button
@@ -96,7 +109,7 @@ export function CollectionBar({ collections, picked, onPick, onChange }: Props) 
                 onClick={() => {
                   ask("copy");
                 }}
-                className={`${BUTTON} ml-auto bg-raised hover:bg-selected`}
+                className={`${BUTTON} bg-raised hover:bg-selected`}
               >
                 Copy to a folder
               </button>
@@ -116,7 +129,7 @@ export function CollectionBar({ collections, picked, onPick, onChange }: Props) 
             onClick={() => {
               ask("rename");
             }}
-            className={`${BUTTON} bg-raised hover:bg-selected ${isTauri() ? "" : "ml-auto"}`}
+            className={`${BUTTON} bg-raised hover:bg-selected`}
           >
             Rename
           </button>
